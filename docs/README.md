@@ -1,6 +1,7 @@
 # ex-bdd documentation
 
-Start with [Getting Started](getting-started.md): it adds the library to a project and runs a first feature.
+Product documentation lives in this directory, and this page indexes it. Start with
+[Getting Started](getting-started.md): it adds the library to a project and runs a first feature.
 
 ## Directory Map
 

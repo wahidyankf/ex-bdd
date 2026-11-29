@@ -7,12 +7,6 @@ repositories, a navigation label only; see [related repositories](docs/README.md
 For English writing, including replies, use clear, simple, and natural English that is easy for non-native speakers to
 understand. Follow [Writing Style](repo-governance/conventions/writing-style.md).
 
-## Consumption
-
-Releases ship the `ex_bdd` Hex package built from `mix.exs`; a released version never moves, per
-[Release Cut](repo-governance/workflows/maintenance/release-cut.md). The package manifest (`files`, `licenses`, `links`)
-and the HexDocs extras stay true to what `mix hex.build` produces.
-
 ## Library
 
 `lib/ex_bdd/` holds the runtime (`runtime.ex`, `run_coordinator.ex`, `test_case.ex`), the compiler (`compiler.ex`,
@@ -76,7 +70,6 @@ branch and fast-forwards `main`. Never use a co-author trailer in a commit messa
   [Artifact Metadata](repo-governance/conventions/structure/artifact-metadata.md).
 - Before any rule edit, follow [Rules Propagation](repo-governance/workflows/quality/rules-propagation.md). A later
   catalog change is taken only through [Adopt Artifact](repo-governance/workflows/adoption/adopt-artifact.md).
-- Product documentation lives in `docs/`, indexed by [docs/README.md](docs/README.md).
 
 ## Governance and Agents
 
@@ -91,3 +84,10 @@ hand-edit them. Dispatch every create, modify, update, or delete of code or decl
 `swe-*` agent, except a harness without subagents or a tool repin, per
 [SWE Delegation](repo-governance/development/agents/swe-delegation.md). `pr-review-*` agents run the PR Review gate;
 plan and docs agents run their workflows.
+
+In any status update, final message, request, or list to the user, hand over only a step that needs the user's own
+access, presence, or a new decision. The agent carries out every other step itself, including one the user already
+decided or approved.
+
+Reason: a listed step the agent could do, or one the user already decided, wastes the user's time and misstates what
+blocks the work.

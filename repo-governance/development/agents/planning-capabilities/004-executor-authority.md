@@ -23,6 +23,9 @@ Every delivery item carries an executor label. The default is `[AI]`.
 
 The set is closed. A fifth case is not a new exception; it is one of these four, or it is not an exception.
 
+Any step an agent hands the user in a report or request is held to the hand-over test in
+[AGENTS.md](../../../../AGENTS.md).
+
 ## Significance Is Not a Reason
 
 A change being consequential, irreversible, expensive, or public-facing does **not** transfer it to a human. If it falls
