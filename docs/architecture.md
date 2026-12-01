@@ -3,6 +3,14 @@
 This document provides an overview of the ExBdd implementation architecture, explaining the core components and how they
 interact.
 
+## Source Layout
+
+`lib/ex_bdd/` holds the runtime (`runtime.ex`, `run_coordinator.ex`, `test_case.ex`), the compiler (`compiler.ex`,
+`discovery.ex`, `step_registry.ex`), the Gherkin front end (`gherkin/`, `expression.ex`, `parameter_types.ex`), hooks,
+attachments, and the Messages stream (`messages/`). Step definitions return `:ok`, a map, `{:ok, map}`,
+`{:error, reason}`, `:pending`, or `:skipped`; the runtime resolves each step through the registry and shares one test
+case between the run and the Messages emitter. `lib/mix/tasks/` holds the installer.
+
 ## Core Components
 
 ```

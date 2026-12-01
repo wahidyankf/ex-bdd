@@ -9,11 +9,12 @@ understand. Follow [Writing Style](repo-governance/conventions/writing-style.md)
 
 ## Library
 
-`lib/ex_bdd/` holds the runtime (`runtime.ex`, `run_coordinator.ex`, `test_case.ex`), the compiler (`compiler.ex`,
-`discovery.ex`, `step_registry.ex`), the Gherkin front end (`gherkin/`, `expression.ex`, `parameter_types.ex`), hooks,
-attachments, and the Messages stream (`messages/`). Step definitions return `:ok`, a map, `{:ok, map}`,
-`{:error, reason}`, `:pending`, or `:skipped`; the runtime resolves each step through the registry and shares one test
-case between the run and the Messages emitter. `lib/mix/tasks/` holds the installer.
+The code layout is in [Architecture](docs/architecture.md#source-layout).
+
+## Production Data
+
+An agent never connects to a production data store; it hands the human the query to run, per
+[Production Data Access](repo-governance/conventions/security/production-data-access.md).
 
 ## Gates
 
