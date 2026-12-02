@@ -13,8 +13,8 @@ The code layout is in [Architecture](docs/architecture.md#source-layout).
 
 ## Production Data
 
-An agent never connects to a production data store; it hands the human the query to run, per
-[Production Data Access](repo-governance/conventions/security/production-data-access.md).
+An agent never directly connects to, queries, inspects, or changes a production data store; it hands the human the query
+to run, per [Production Data Access](repo-governance/conventions/security/production-data-access.md).
 
 ## Gates
 

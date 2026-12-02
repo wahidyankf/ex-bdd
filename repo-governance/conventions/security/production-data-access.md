@@ -1,19 +1,19 @@
 ---
 description: >-
-  Forbids agents from connecting to any production data store, and limits their production output to query or command
-  text a human reviews and runs manually.
+  Forbids agents from directly connecting to a production data store, and limits their production output to query or
+  command text a human reviews and runs manually.
 when_to_use: >-
-  Use before any agent step that would read, query, or change a production database or other production data store, or
-  when writing a script, pipeline step, or tool call that could reach one.
+  Use before any agent step that would directly read, query, inspect, or change a production database or other
+  production data store, or when writing a script or tool call that could reach one.
 ---
 
 # Production Data Access
 
 These rules bind coding agents anywhere they act, inside or outside every repository.
 
-P1: An agent never connects to, queries, or changes a production database or other production data store. This holds for
-a direct connection and for one made through a client command-line tool, an ORM, a migration tool, a script, a pipeline
-step, or an MCP or database tool. It holds for a read-only query too.
+P1: An agent never connects to, queries, inspects, or changes a production database or other production data store
+directly. This holds for a direct connection and for one made through a client command-line tool, an ORM, a script, or
+an MCP or database tool. It holds for a read-only query too.
 
 P2: For production, the only output an agent may give is the query or command text, plus one line saying what it does
 and what result to paste back. A human reviews the text and runs it manually. The agent continues from the pasted result
@@ -26,9 +26,15 @@ expose private data or load a live system. A connection cannot be taken back; te
 
 This library has no production data store; these rules still bind agent behavior if one ever appears.
 
+## Not Covered
+
+This rule limits only an agent's direct access to a production database or data store. It does not cover release or
+deploy tooling the user has authorized (including its migration and convergence steps), health, readiness, and revision
+probes, or local data such as a vault, local files, and local, test, and agent-created ephemeral databases.
+
 ## Observations
 
-- **Violated:** an agent-run command or tool call opens a connection to a production store, by any route in P1.
+- **Violated:** an agent-run command or tool call opens a direct connection to a production store, by a route in P1.
 - **Followed:** the transcript shows query or command text handed to the human with its one-line purpose, and no
   connection to the production store.
 
