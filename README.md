@@ -155,6 +155,7 @@ records their status.
 | Gate id                  | Surface  | Command                                        | What it checks              |
 | ------------------------ | -------- | ---------------------------------------------- | --------------------------- |
 | `format-staged`          | pc, pr   | `bash scripts/format-staged.sh <staged.paths>` | Formats changed files       |
+| `tracked-paths`          | pc, pr   | `bash scripts/check-tracked-paths.sh`          | Forbidden paths in index    |
 | `commit-message`         | cm, pr   | `bash scripts/check-commit-message.sh`         | Commit message format       |
 | `public-safety`          | pr, main | `bash scripts/public-safety/check.sh`          | Leak screen of the tree     |
 | `public-safety-message`  | pr       | `bash scripts/public-safety/check.sh`          | Leak screen of message      |
@@ -182,6 +183,7 @@ records their status.
 | `hex-package`            | pr, main | `bash scripts/check-package.sh`                | Hex package builds          |
 | `public-safety-tests`    | pr, main | `bash scripts/public-safety/tests/run.sh`      | Leak scanner regression     |
 | `agent-hippo-guard-test` | pr, main | `bash scripts/agent-hippo-guard.test.sh`       | HIPPO guard tests           |
+| `tracked-paths-tests`    | pr       | `bash scripts/check-tracked-paths.test.sh`     | Forbidden-path guard tests  |
 
 - Scope: every entry runs at global scope, because the repository is one Elixir project.
 - Test levels: `mix-test` runs every test not tagged `integration` or `e2e` and fails below the 99% unit floor.

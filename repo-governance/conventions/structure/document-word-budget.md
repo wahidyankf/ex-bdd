@@ -40,6 +40,9 @@ shell count is only an estimate.
 - **excluded trees** — Options: exclude records sized by what they must say, or include them; Trade-off: exclusion keeps
   a delivery record whole; inclusion catches a plan grown too large to follow
 
+This repository's ceiling is one class-wide 1000 words, counted as whitespace-separated tokens. The maintainer raised it
+from 750 as a change of repository policy, and the reason is recorded beside the setting in `repo-config.yml`.
+
 When two surface classes match one file, the later declaration decides, so a narrower class is declared after any
 broader one it overlaps, and reordering declarations is a policy change. An excluded tree is outside the gate, not
 outside [Minimal Sufficiency](../../principles/minimal-sufficiency.md).
