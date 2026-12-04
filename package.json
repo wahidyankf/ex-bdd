@@ -3,7 +3,7 @@
   "private": true,
   "description": "Contributor tooling only. The shipped artifact is the ex_bdd Hex package; nothing here is published.",
   "scripts": {
-    "prepare": "husky"
+    "prepare": "husky && bash scripts/generate-local-adapters.sh"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.2.4",

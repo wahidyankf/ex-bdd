@@ -18,4 +18,4 @@ Modules of [Resource-Aware Development](../resource-aware-development.md), each 
 - [Resource Tiers](003-resource-tiers.md) — Defines the HIPPO resource tiers as reservations: three required tiers and
   one optional last-resort tier, the two failure modes of a wrong tier, and the queue rule that follows from them.
 - [Remote Dispatch](004-remote-dispatch.md) — States when an adopter may dispatch compute to another machine it
-  controls, the lifecycle each dispatch follows, and the confidentiality rules that already bind it.
+  controls, where targets come from, the lifecycle each dispatch follows, and the confidentiality rules that bind it.

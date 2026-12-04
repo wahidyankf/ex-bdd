@@ -29,6 +29,13 @@
     "_build/**",
     "test/fixtures/**",
     "test/features/**",
+    // Agent adapters are generated on each machine and ignored by Git.
+    ".claude/agents/**",
+    ".codex/agents/**",
+    ".opencode/agents/**",
+    ".commandcode/agents/**",
+    ".agents/agents/**",
+    ".pi/agents/**",
     "plans/done/**",
     "CHANGELOG.md"
   ]

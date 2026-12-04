@@ -26,9 +26,10 @@ to the same text and nothing else.
 Selected source: `ose-rules@cc58f5227238d01995cb581857a91d12170e1ade`; repository wording is retained.
 
 User-global approvals and shared integrations do not relocate repository compute admission, protected-path policy,
-quality gates, or Git obligations. Claude Code, OpenCode, Command Code, and Muse native bindings invoke the
-repository-owned endpoint for their physical checkout; a neutral global adapter routes a different destination without
-duplicating policy evaluation or containing those policies.
+quality gates, or Git obligations. Command Code, Muse, and Pi have tracked bindings that invoke the repository-owned
+endpoint for their physical checkout. This repository tracks no such binding for another harness, Claude Code and
+OpenCode included; its protected-path and resource rules still bind work done there. A neutral global adapter routes a
+different destination without duplicating policy evaluation or containing those policies.
 
 The Claude Code and Command Code Serena proxy activates the physical checkout and requires successful recovery after
 activation failure. Tracked project configuration excludes protected indexing paths; caches and local state stay
@@ -67,14 +68,18 @@ A profile whose native subagents cannot dispatch explicitly selects only canonic
 dispatch allowlist. This is the exception to one native adapter per canonical role: native leaves cannot perform nested
 dispatch. This repository currently declares no such main-session role; all canonical agents are leaves.
 
-For a session-inheriting profile, omit tier mappings and model, featureModels, effort, and reasoningEffort pins from
-adapters, settings, shared global sources, and smoke commands. The active session supplies the model; omitted reasoning
-fields use the harness default. Retain the strongest documented native grants and denials for every selected leaf.
+For a session-inheriting profile, commit no tier mapping and no model, featureModels, effort, or reasoningEffort pin in
+adapters, settings, shared global sources, or smoke commands. The active session supplies the model; omitted reasoning
+fields use the harness default. Where agent adapters are machine-local, such a profile may still name the fields that a
+[local override](../../../conventions/structure/local-configuration.md) fills, as the Command Code profile does here, so
+one person may bind a model on their own machine while the committed profile pins nothing. Retain the strongest
+documented native grants and denials for every selected leaf.
 
 Keep declared personal project settings and taste-learning trees local and ignored, preserving contents and active
 learning. This native transaction owns only the declared agent root, never local state or project settings.
 
 When canonical agents change, update the explicit selection in the same change. Audit that it equals every canonical
 leaf, excluding exactly roles declaring `subagent` or nonempty `dispatches`, after regeneration. Declared-profile parity
-checks adapter contents; live discovery and main-session-to-leaf probes check vendor behaviour. Semantic main-session
-compliance remains unenforced by decision because adapter validation cannot judge model conduct.
+compares committed adapters only, so a [machine-local](003-machine-local-agent-adapters.md) agent adapter is judged by
+generating it and reading the result. Live discovery and main-session-to-leaf probes check vendor behaviour. Semantic
+main-session compliance remains unenforced by decision because adapter validation cannot judge model conduct.

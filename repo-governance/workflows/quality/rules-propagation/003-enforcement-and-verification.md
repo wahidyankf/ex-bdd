@@ -27,7 +27,9 @@ silence:
 
 ## Verification
 
-1. **Regenerate** every derived surface the edits affect, in the same change as its source.
+1. **Regenerate** every derived surface the edits affect, in the same change as its source. A
+   [machine-local](../../../development/agents/harness-adapters/003-machine-local-agent-adapters.md) agent adapter is
+   regenerated to check it and is never committed.
 2. **Run the deterministic gates** over the changed surfaces. Judge each by its exit code, never by a missing failure
    message, and never through a pipe that reports only the last stage's code. A failure present before the run is shown
    to predate it, not assumed to.

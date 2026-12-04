@@ -152,36 +152,42 @@ records their status.
 `./rhino gate run --surface <surface>` runs one surface. The surface codes below are `pc` pre-commit, `cm` commit-msg,
 `pp` pre-push, `pr` pull-request, and `main`.
 
-| Gate id                  | Surface  | Command                                        | What it checks              |
-| ------------------------ | -------- | ---------------------------------------------- | --------------------------- |
-| `format-staged`          | pc, pr   | `bash scripts/format-staged.sh <staged.paths>` | Formats changed files       |
-| `commit-message`         | cm, pr   | `bash scripts/check-commit-message.sh`         | Commit message format       |
-| `public-safety`          | pr, main | `bash scripts/public-safety/check.sh`          | Leak screen of the tree     |
-| `public-safety-message`  | pr       | `bash scripts/public-safety/check.sh`          | Leak screen of message      |
-| `public-safety-range`    | pp, pr   | `bash scripts/public-safety/check.sh`          | Leak screen of commit range |
-| `markdown-format`        | pr, main | `npx --no-install prettier --check .`          | Prettier formatting         |
-| `markdown-line-length`   | pr, main | `bash scripts/check-markdown-line-length.sh`   | Markdown lines at most 120  |
-| `mix-format`             | pr, main | `mix format --check-formatted`                 | Elixir formatting           |
-| `mix-credo`              | pr, main | `mix credo --strict`                           | Credo strict lint           |
-| `mix-compile`            | pr, main | `mix compile --warnings-as-errors`             | Compile, warnings fatal     |
-| `mix-test`               | pr, main | `mix test --cover --exclude integration`       | Unit suite, 99% floor       |
-| `mix-test-integration`   | pr, main | `mix test:integration`                         | Integration suite           |
-| `behaviour-coverage`     | pr, main | `./rhino behaviour coverage validate`          | Behaviour coverage check    |
-| `test-e2e`               | main     | `mix test:e2e`                                 | Consumer-project test       |
-| `repo-config`            | pr, main | `./rhino repo-config validate`                 | repo-config.yml schema      |
-| `gate-registry`          | pr, main | `./rhino gate validate`                        | Gate registry validity      |
-| `gate-wiring`            | pr       | `./rhino gate wiring validate`                 | Hook and workflow wiring    |
-| `artifact-metadata`      | pr, main | `./rhino metadata validate`                    | Governance frontmatter      |
-| `word-budget`            | pr, main | `./rhino governance word-budget validate`      | Word budget per file        |
-| `internal-links`         | pr, main | `./rhino md internal-link validate`            | Internal Markdown links     |
-| `mermaid`                | pr, main | `./rhino md mermaid validate`                  | Mermaid diagram blocks      |
-| `md-naming`              | pr, main | `./rhino md naming validate`                   | Markdown file names         |
-| `directory-map`          | pr, main | `./rhino governance directory-map validate`    | Directory indexes           |
-| `quality-gates`          | pr, main | `./rhino governance quality-gates validate`    | Rule statuses C1 to C24     |
-| `harness-adapters`       | pr, main | `bash -c` chain, see note                      | Adapters and hook tests     |
-| `hex-package`            | pr, main | `bash scripts/check-package.sh`                | Hex package builds          |
-| `public-safety-tests`    | pr, main | `bash scripts/public-safety/tests/run.sh`      | Leak scanner regression     |
-| `agent-hippo-guard-test` | pr, main | `bash scripts/agent-hippo-guard.test.sh`       | HIPPO guard tests           |
+| Gate id                   | Surface  | Command                                         | What it checks              |
+| ------------------------- | -------- | ----------------------------------------------- | --------------------------- |
+| `format-staged`           | pc, pr   | `bash scripts/format-staged.sh <staged.paths>`  | Formats changed files       |
+| `tracked-paths`           | pc, pr   | `bash scripts/check-tracked-paths.sh`           | Forbidden paths in index    |
+| `commit-message`          | cm, pr   | `bash scripts/check-commit-message.sh`          | Commit message format       |
+| `public-safety`           | pr, main | `bash scripts/public-safety/check.sh`           | Leak screen of the tree     |
+| `public-safety-message`   | pr       | `bash scripts/public-safety/check.sh`           | Leak screen of message      |
+| `public-safety-range`     | pp, pr   | `bash scripts/public-safety/check.sh`           | Leak screen of commit range |
+| `markdown-format`         | pr, main | `npx --no-install prettier --check .`           | Prettier formatting         |
+| `markdown-line-length`    | pr, main | `bash scripts/check-markdown-line-length.sh`    | Markdown lines at most 120  |
+| `mix-format`              | pr, main | `mix format --check-formatted`                  | Elixir formatting           |
+| `mix-credo`               | pr, main | `mix credo --strict`                            | Credo strict lint           |
+| `mix-compile`             | pr, main | `mix compile --warnings-as-errors`              | Compile, warnings fatal     |
+| `mix-test`                | pr, main | `mix test --cover --exclude integration`        | Unit suite, 99% floor       |
+| `mix-test-integration`    | pr, main | `mix test:integration`                          | Integration suite           |
+| `behaviour-coverage`      | pr, main | `./rhino behaviour coverage validate`           | Behaviour coverage check    |
+| `test-e2e`                | main     | `mix test:e2e`                                  | Consumer-project test       |
+| `repo-config`             | pr, main | `./rhino repo-config validate`                  | repo-config.yml schema      |
+| `gate-registry`           | pr, main | `./rhino gate validate`                         | Gate registry validity      |
+| `gate-wiring`             | pr       | `./rhino gate wiring validate`                  | Hook and workflow wiring    |
+| `artifact-metadata`       | pr, main | `./rhino metadata validate`                     | Governance frontmatter      |
+| `word-budget`             | pr, main | `./rhino governance word-budget validate`       | Word budget per file        |
+| `internal-links`          | pr, main | `./rhino md internal-link validate`             | Internal Markdown links     |
+| `mermaid`                 | pr, main | `./rhino md mermaid validate`                   | Mermaid diagram blocks      |
+| `md-naming`               | pr, main | `./rhino md naming validate`                    | Markdown file names         |
+| `directory-map`           | pr, main | `./rhino governance directory-map validate`     | Directory indexes           |
+| `quality-gates`           | pr, main | `./rhino governance quality-gates validate`     | Rule statuses C1 to C24     |
+| `harness-adapters`        | pr, main | `bash -c` chain, see note                       | Adapters and hook tests     |
+| `hex-package`             | pr, main | `bash scripts/check-package.sh`                 | Hex package builds          |
+| `public-safety-tests`     | pr, main | `bash scripts/public-safety/tests/run.sh`       | Leak scanner regression     |
+| `agent-hippo-guard-test`  | pr, main | `bash scripts/agent-hippo-guard.test.sh`        | HIPPO guard tests           |
+| `tracked-paths-tests`     | pr       | `bash scripts/check-tracked-paths.test.sh`      | Forbidden-path guard tests  |
+| `local-adapters-tests`    | pr       | `bash scripts/generate-local-adapters.test.sh`  | Adapter generation hooks    |
+| `pi-agent-policy-tests`   | pr       | `bash scripts/pi-agent-policy.test.sh`          | Pi policy extension         |
+| `remote-dispatch-refusal` | pr       | `bash scripts/check-remote-dispatch-refusal.sh` | Dispatch refusal rule       |
+| `remote-dispatch-tests`   | pr       | the `.test.sh` of the check above               | Dispatch check tests        |
 
 - Scope: every entry runs at global scope, because the repository is one Elixir project.
 - Test levels: `mix-test` runs every test not tagged `integration` or `e2e` and fails below the 99% unit floor.
@@ -359,3 +365,16 @@ ExBdd for Elixir is licensed under the MIT License. See [LICENSE](LICENSE) for t
 
 External contributions are currently closed while the engineering patterns stabilize. Forks remain welcome under the MIT
 license.
+
+### Working in a checkout
+
+Coding-agent adapters are generated on your machine and ignored by Git. The `npm ci` install step, the Git hooks, and
+several harnesses' session starts run `./rhino harness adapters generate --local`; run
+`./rhino harness adapters generate` yourself after cloning without `npm ci`, or when you see their warning. The first
+pull past the change that untracked them deletes the old copies, so generate again. A `git pull --rebase` with local
+commits runs no post-merge hook.
+
+Two ignored files customize one machine. Copy `repo-config.local.example.yml` to `repo-config.local.yml` to choose your
+own models, or `agent-context.local.example.yml` to `agent-context.local.yml` to say where your other projects and
+machines are, and check it with `./rhino context list`. Neither is ever committed. Contribution rules, governance, and
+the agent setup are in `AGENTS.md`.

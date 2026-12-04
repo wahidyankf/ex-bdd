@@ -33,14 +33,14 @@ The surface follows [Review Surface](pr-review-quality-gate/001-review-surface.m
 
 The checker reports none of these properties. The pipeline on the exact head runs their owners.
 
-| Property                       | Owned by                  | This catalog runs                       |
-| ------------------------------ | ------------------------- | --------------------------------------- |
-| Formatting and Markdown rules  | the formatter and linter  | `prettier`, `markdownlint-cli2`         |
-| Front matter                   | the metadata validator    | `rhino metadata validate`               |
-| Internal links                 | the link validator        | `rhino md internal-link validate`       |
-| Word budgets                   | the word-budget validator | `rhino governance word-budget validate` |
-| Adapters match their source    | the adapter validator     | `rhino harness adapters validate`       |
-| Secrets and private references | the outbound leak screen  | `scripts/public-safety/check.sh`        |
+| Property                        | Owned by                  | This catalog runs                       |
+| ------------------------------- | ------------------------- | --------------------------------------- |
+| Formatting and Markdown rules   | the formatter and linter  | `prettier`, `markdownlint-cli2`         |
+| Front matter                    | the metadata validator    | `rhino metadata validate`               |
+| Internal links                  | the link validator        | `rhino md internal-link validate`       |
+| Word budgets                    | the word-budget validator | `rhino governance word-budget validate` |
+| Committed adapters match source | the adapter validator     | `rhino harness adapters validate`       |
+| Secrets and private references  | the outbound leak screen  | `scripts/public-safety/check.sh`        |
 
 These pass to each pass as its delegated checks. The leak screen's judgement stays with
 [PR Leak Review](pr-leak-review.md). An adopting repository replaces the last column with the tools its declared gate

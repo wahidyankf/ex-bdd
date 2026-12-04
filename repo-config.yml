@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/wahidyankf/rhino/v0.16.7/schemas/repo-config/v2.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/wahidyankf/rhino/v0.20.0/schemas/repo-config/v2.schema.json
 # ex-bdd's adopted policy values and its one gate registry: hooks, CI, and the aggregate command read only this.
 
 schema: rhino/repo-config/v2
@@ -16,6 +16,11 @@ scan:
 
 harness:
   agents-root: agents
+  # Every agent adapter family is generated on each machine and ignored by Git. The ignored local file binds that
+  # person's models and efforts; the tracked example shows its shape.
+  machine-local:
+    file: repo-config.local.yml
+    example: repo-config.local.example.yml
   canonical:
     agents:
       name: name
@@ -33,8 +38,10 @@ harness:
       - repository-read
       - repository-write
       - shell
-      - network
       - subagent
+    # Web access is a grant an agent states, so a profile without it can declare it unsupported instead of claiming it.
+    grants:
+      - network
     constraints:
       - read-only
     routes:
@@ -48,8 +55,9 @@ harness:
           - repository-read
           - repository-write
           - shell
-          - network
           - subagent
+        grants:
+          - network
         constraints:
           - read-only
         routes:
@@ -72,6 +80,7 @@ harness:
         tier-fields:
           model: model
           effort: effort
+        effort-values: [low, medium, high, xhigh, max]
         dispatches:
           field: tools
           format: "Agent({names})"
@@ -186,8 +195,9 @@ harness:
           - repository-read
           - repository-write
           - shell
-          - network
           - subagent
+        grants:
+          - network
         constraints:
           - read-only
         routes:
@@ -207,6 +217,7 @@ harness:
         tier-fields:
           model: model
           effort: model_reasoning_effort
+        effort-values: [low, medium, high, xhigh, max, ultra]
       tiers:
         ultra:
           model-resolve:
@@ -250,8 +261,9 @@ harness:
           - repository-read
           - repository-write
           - shell
-          - network
           - subagent
+        grants:
+          - network
         constraints:
           - read-only
         routes:
@@ -269,6 +281,9 @@ harness:
           description: description
         fixed:
           mode: subagent
+        # OpenCode has no effort field; a local override writes a variant as part of the model.
+        tier-fields:
+          model: model
         dispatches:
           field: permission.task
           format: allow-map
@@ -309,8 +324,9 @@ harness:
           - repository-read
           - repository-write
           - shell
-          - network
           - subagent
+        grants:
+          - network
         constraints:
           - read-only
         routes:
@@ -354,6 +370,11 @@ harness:
           - swe-developer
           - swe-releaser
           - swe-reviewer
+        # Committed policy pins no model; only a person's local override writes these two fields.
+        tier-fields:
+          model: model
+          effort: reasoningEffort
+        effort-values: [low, medium, high, xhigh, max]
         absent:
           - model
           - featureModels
@@ -494,8 +515,9 @@ harness:
           - repository-read
           - repository-write
           - shell
-          - network
           - subagent
+        grants:
+          - network
         constraints:
           - read-only
         routes:
@@ -515,11 +537,78 @@ harness:
         tier-fields:
           model: model
           effort: effort
+        effort-values: [none, minimal, low, medium, high, xhigh, max, ultra]
       tiers:
         ultra: { model: muse-wonder-1.0, effort: high }
         plan: { model: muse-spark-1.3, effort: xhigh }
         execution: { model: muse-spark-1.3, effort: high }
         fast: { model: muse-spark-1.3, effort: medium }
+    # Pi pins no committed model. It has no built-in web tool, so `network` is unsupported and an agent that needs it
+    # is not rendered for Pi.
+    - id: pi
+      supports:
+        capabilities:
+          - repository-read
+          - repository-write
+          - shell
+          - subagent
+        constraints:
+          - read-only
+        routes:
+          - canonical-import
+        identities:
+          - description
+      unsupported:
+        grants:
+          - network
+      agent-adapter:
+        path: ".pi/agents/{name}.md"
+        format: front-matter
+        route-field: body
+        route: |-
+          Before acting, read the complete canonical agent definition at the repository-root path
+          {path} and follow it as authoritative.
+          If it cannot be read, stop and report the missing path.
+        identity:
+          name: name
+          description: description
+        tier-fields:
+          model: model
+          effort-suffix: ":"
+        effort-values: ["off", minimal, low, medium, high, xhigh, max]
+# Where this machine's own agent context lives. The file is never committed; `./rhino context list` reads it.
+context:
+  file: agent-context.local.yml
+  example: agent-context.local.example.yml
+environment:
+  # What the staged-path guard refuses anywhere in the Git index, before a commit and in the pull-request gate. An
+  # ignore entry does not stop `git add --force`. `allowed` takes exact paths only, so scripts/check-tracked-paths.sh
+  # also allows the `.env.example` template beside each consumer.
+  staged:
+    forbidden:
+      - ".env*"
+      - "**/.env*"
+      - "**/*.local.yml"
+      - "secrets/**"
+      - "**/secrets/**"
+      - "credentials/**"
+      - "**/credentials/**"
+      - ".claude/agents/**"
+      - ".codex/agents/**"
+      - ".opencode/agents/**"
+      - ".commandcode/agents/**"
+      - ".agents/agents/**"
+      - ".pi/agents/**"
+      # Machine-local tool files and state. The two tracked Serena files are named in `allowed`.
+      - "hippo.local.json"
+      - "**/hippo.local.json"
+      - ".claude/settings.local.json"
+      - "**/.claude/settings.local.json"
+      - ".commandcode/taste/**"
+      - ".serena/**"
+      - ".rhino-adapter-transaction-*/**"
+      - "**/.rhino-adapter-transaction-*/**"
+    allowed: [".env.example", ".serena/project.yml", ".serena/README.md"]
 policies:
   markdown:
     metadata:
@@ -565,19 +654,22 @@ policies:
   governance:
     word-budget:
       count: whitespace-separated
+      # Class-wide recalibration from 750 to 1000, decided by the maintainer: repository policy changed, so that the
+      # root instructions can carry the machine-local rules without dropping an earlier one. Every governed file is
+      # validated against it by the word-budget gate.
       surfaces:
         - glob: "AGENTS.md"
-          fail: 750
+          fail: 1000
         - glob: "CLAUDE.md"
-          fail: 750
+          fail: 1000
         - glob: "repo-governance/**/*.md"
-          fail: 750
+          fail: 1000
         - glob: ".agents/**/*.md"
-          fail: 750
+          fail: 1000
         - glob: ".agents/**/README.md"
           fail: 1000
         - glob: "agents/**/*.md"
-          fail: 750
+          fail: 1000
         - glob: "agents/**/README.md"
           fail: 1000
     directory-map:
@@ -653,7 +745,8 @@ gates:
     ci:
       directory: .github/workflows
     local-surfaces:
-      pre-commit: [format-staged]
+      # The staged-path guard is the one check this formatting surface also holds (C6).
+      pre-commit: [format-staged, tracked-paths]
       commit-msg: [commit-message]
       pre-push: [public-safety-range]
   entries:
@@ -674,6 +767,17 @@ gates:
         pull-request:
           bind:
             staged: { source: explicit-range, range: explicit }
+    - id: tracked-paths
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-tracked-paths.sh
+      run-on:
+        pre-commit:
+          reason: "C6: a forced add of a secret or machine-local file is refused before it enters history."
+        pull-request:
+          reason: "C8: the pull-request surface replays every hook check."
     - id: commit-message
       type: check
       inputs:
@@ -1006,3 +1110,48 @@ gates:
         pull-request:
           reason: "C21: a hook guard test runs at pull-request."
         main: {}
+    - id: tracked-paths-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-tracked-paths.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: local-adapters-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/generate-local-adapters.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: pi-agent-policy-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/pi-agent-policy.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: remote-dispatch-refusal
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-remote-dispatch-refusal.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+    - id: remote-dispatch-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-remote-dispatch-refusal.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."

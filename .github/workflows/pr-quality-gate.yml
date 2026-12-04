@@ -71,7 +71,9 @@ jobs:
             --entry artifact-metadata --entry harness-adapters \
             --entry repo-config --entry gate-registry --entry gate-wiring \
             --entry behaviour-coverage \
-            --entry agent-hippo-guard-test \
+            --entry agent-hippo-guard-test --entry tracked-paths --entry tracked-paths-tests \
+            --entry local-adapters-tests --entry pi-agent-policy-tests \
+            --entry remote-dispatch-refusal --entry remote-dispatch-tests \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
   # Hygiene for every change: the public-safety screens and the commit-message lint.

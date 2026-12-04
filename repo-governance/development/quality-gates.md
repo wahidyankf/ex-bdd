@@ -14,7 +14,7 @@ every gate. Hooks and workflows call `./rhino gate run --surface <surface>` insi
 
 C6 stays open because `main` repeats pull-request checks.
 
-- `pre-commit`: staged-file formatting only.
+- `pre-commit`: staged-file formatting and the staged-path guard.
 - `commit-msg`: the commit-message format lint.
 - `pre-push`: the leak scan over the pushed range only.
 - `pull-request`: every other check, as parallel jobs under one `quality-gate` aggregate.

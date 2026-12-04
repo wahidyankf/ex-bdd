@@ -26,11 +26,11 @@ to run, per [Production Data Access](repo-governance/conventions/security/produc
 `repo-config.yml` is the one gate registry. The husky hooks, the hosted `pr-quality-gate.yml` workflow, and the
 aggregate command dispatch it through `./rhino gate run --surface <surface>`, so a gate added there reaches every
 surface it declares. Under the
-[Test and Gate Contract](repo-governance/development/quality/checks/test-and-gate-contract.md), `pre-push` runs only the
-leak scan, and `pull-request` holds every other check. The registry follows that placement, except that the main
-surface, run after each push to `main`, repeats most pull-request checks and also runs the consumer-project test
-(`test:e2e`). C6 stays open in [Quality Gates](repo-governance/development/quality-gates.md), which records the status
-of each rule.
+[Test and Gate Contract](repo-governance/development/quality/checks/test-and-gate-contract.md), `pre-commit` formats
+staged files and refuses protected or machine-local paths, `pre-push` runs only the leak scan, and `pull-request` holds
+every other check. The registry follows that placement, except that the main surface, run after each push to `main`,
+repeats most pull-request checks and also runs the consumer-project test (`test:e2e`). C6 stays open in
+[Quality Gates](repo-governance/development/quality-gates.md), which records the status of each rule.
 
 `./rhino` installs the RHINO release `rhino.lock` pins and verifies it before running; exit `125` is the wrapper
 refusing. This repository pins RHINO and HIPPO: no FERRET. `./hippo` guards local runs under the shared reservation.
@@ -66,11 +66,25 @@ branch and fast-forwards `main`. Never use a co-author trailer in a commit messa
 - Every Markdown line is at most 120 columns, and every conceptual diagram is a Mermaid block carrying an accessible
   title and description, per [Markdown Line Length](repo-governance/conventions/markdown-line-length.md) and
   [Markdown Visualizations](repo-governance/conventions/markdown-visualizations.md): no image or inline HTML.
-- `AGENTS.md`, `CLAUDE.md`, and each `repo-governance/**/*.md` and `.agents/**/*.md` file hold 750 words at most.
+- `AGENTS.md`, `CLAUDE.md`, and each `repo-governance/**/*.md` and `.agents/**/*.md` file hold 1000 words at most.
 - Governed documents declare `description` and `when_to_use` front matter, per
   [Artifact Metadata](repo-governance/conventions/structure/artifact-metadata.md).
 - Before any rule edit, follow [Rules Propagation](repo-governance/workflows/quality/rules-propagation.md). A later
   catalog change is taken only through [Adopt Artifact](repo-governance/workflows/adoption/adopt-artifact.md).
+
+## Machine-Local Files
+
+- When a task needs another repository, a notes folder, or another machine, run `./rhino context list` first and never
+  open or commit `agent-context.local.yml`, per
+  [Local Agent Context](repo-governance/conventions/structure/local-agent-context.md).
+- A person's models and efforts go in the ignored `repo-config.local.yml`, per
+  [Local Configuration](repo-governance/conventions/structure/local-configuration.md).
+- Remote compute goes only to machines that listing names, per
+  [Remote Dispatch](repo-governance/development/workflow/resource-aware-development/004-remote-dispatch.md).
+- Hooks generate agent adapters after a merge, a branch change, an install, and a session start; a rebase with local
+  commits skips the merge hook, per
+  [Adapter Generation Hooks](repo-governance/development/agents/harness-adapters/004-adapter-generation-hooks.md).
+- Start Pi at the repository root and trust the project, or its [policy guard](.pi/README.md) does not load.
 
 ## Governance and Agents
 
@@ -80,11 +94,12 @@ branch and fast-forwards `main`. Never use a co-author trailer in a commit messa
 | `agents/`          | canonical agent definitions                                                    |
 | `.agents/skills/`  | canonical skills, one directory each with a `SKILL.md`                         |
 
-`./rhino harness adapters generate` renders the declared harness adapters from `.agents/` and `repo-config.yml`; never
-hand-edit them. Dispatch every create, modify, update, or delete of code or declarative configuration to the fitting
-`swe-*` agent, except a harness without subagents or a tool repin, per
-[SWE Delegation](repo-governance/development/agents/swe-delegation.md). `pr-review-*` agents run the PR Review gate;
-plan and docs agents run their workflows.
+`./rhino harness adapters generate` renders the declared harness adapters from `agents/`, `.agents/skills/`, and
+`repo-config.yml`; never hand-edit them. Agent adapters are generated on each machine and ignored by Git, so run it
+after cloning and after the first pull past this rule; skill adapters and `CLAUDE.md` stay tracked. Dispatch every
+create, modify, update, or delete of code or declarative configuration to the fitting `swe-*` agent, except a harness
+without subagents or a tool repin, per [SWE Delegation](repo-governance/development/agents/swe-delegation.md).
+`pr-review-*` agents run the PR Review gate; plan and docs agents run their workflows.
 
 In any status update, final message, request, or list to the user, hand over only a step that needs the user's own
 access, presence, or a new decision. The agent carries out every other step itself, including one the user already
