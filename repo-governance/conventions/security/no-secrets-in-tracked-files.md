@@ -79,6 +79,8 @@ harmless.
 Agent tools must not directly read, write, or edit `.env*` files, except `.env.example`. Paths under `secrets/` and
 `credentials/` are also protected. The repository owns these restrictions.
 [`.agents/agent-policy.json`](../../../.agents/agent-policy.json) declares the path patterns for
-`scripts/agent-policy-hook.sh`; the tracked `.serena/project.yml` excludes the same paths from semantic indexing. Claude
-Code, OpenCode, and Command Code native bindings enforce their own physical checkout; neutral routing covers
-cross-repository operations. Compute-admission exemptions do not waive these restrictions.
+`scripts/agent-policy-hook.sh`; the tracked `.serena/project.yml` excludes the same paths from semantic indexing. The
+tracked Command Code, Muse, and Pi bindings enforce the restrictions for their own physical checkout. This repository
+tracks no such binding for another harness, Claude Code and OpenCode included; the restrictions bind work done there all
+the same. Neutral routing covers cross-repository operations. Compute-admission exemptions do not waive these
+restrictions.

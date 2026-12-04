@@ -56,3 +56,9 @@ ex_bdd-*.tar
 .agents/agents/
 .pi/agents/
 .rhino-adapter-transaction-*
+
+# Command Code's taste learning is personal, application-written state.
+.commandcode/taste/
+
+# Agent and gate scratch, per the temporary-files convention.
+/local-tmp/
