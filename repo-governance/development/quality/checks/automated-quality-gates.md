@@ -1,7 +1,8 @@
 ---
 description: >-
-  Assigns each kind of automated quality check to its gate surface: staged-file formatting before a commit, the message
-  at commit time, the leak scan before a push, every other check in the pull-request gate, and end-to-end on main.
+  Assigns each kind of automated quality check to its gate surface: formatting and a staged-path guard before a commit,
+  the message at commit time, the leak scan before a push, every other check in the pull-request gate, and end-to-end on
+  main.
 when_to_use: >-
   Use when wiring a check into a hook or pipeline, deciding which surface a check belongs on, or when a gate is slow,
   scans too much, or cannot fail.
@@ -22,7 +23,8 @@ standard decides what belongs on each surface, as rule C6 of the
 
 **Surface** — **Runs** — **Never runs**
 
-- before a commit — formatters that rewrite and restage staged files — any check, test, or scan
+- before a commit — formatters that rewrite and restage staged files; a declared staged-path guard — any other check,
+  test, or scan
 - at commit-message time — validation of the message against the repository's commit format — anything about file
   contents
 - before a push — the deterministic leak scanner over the pushed range — tests, lint, or document checks
@@ -35,9 +37,10 @@ its wiring check refuses any other.
 
 ## Hooks Stay Thin
 
-Only three kinds of work must run on the author's machine: a rewrite of files, which a hosted job cannot make; the
-message lint, because a bad message found at the pull request forces rewriting pushed history; and the leak scan, which
-must finish before history leaves the machine.
+Only four kinds of work must run on the author's machine: a rewrite of files, which a hosted job cannot make; the
+staged-path guard, because a file refused after the commit is already in history; the message lint, because a bad
+message found at the pull request forces rewriting pushed history; and the leak scan, which must finish before history
+leaves the machine.
 
 Everything else, tests and lint included, runs in the pull-request gate rather than before a push. Work there can be
 dispatched from any machine, spreads over runners, and runs in parallel per project and per level; work in a hook runs

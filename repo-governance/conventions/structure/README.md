@@ -22,6 +22,10 @@ before opening it and a validator can check that prediction mechanically.
 - **[Stack Packs](stack-packs.md)**: stack standard and skill paths, stack IDs, the inventory, and the repository
   adapter
 - **[Temporary Files](temporary-files.md)**: where scratch files and reports go, and their naming and writing
+- **[Value Homes](value-homes.md)**: whether a value is committed, machine-local, or from the environment
+- **[Local Configuration](local-configuration.md)**: what an ignored per-person override may change
+- **[Local Agent Context](local-agent-context.md)**: one machine's places and dispatch targets, ignored and read through
+  a listing
 
 ## Directory Map
 
@@ -39,9 +43,12 @@ before opening it and a validator can check that prediction mechanically.
 - [Documentation Architecture](documentation-architecture.md)
 - [Document Word Budget](document-word-budget.md)
 - [Governance Layers](governance-layers.md)
+- [Local Agent Context](local-agent-context.md)
+- [Local Configuration](local-configuration.md)
 - [Stack Packs](stack-packs.md)
 - [Stack Packs Modules](stack-packs/README.md) — the repository adapter template and inventory extension
 - [Temporary Files](temporary-files.md)
+- [Value Homes](value-homes.md)
 - [Monorepo Layout](monorepo-layout.md) — Fixes the dependency direction inside a monorepo, where applications consume
   libraries and libraries form no cycle, and keeps each project's code, tests, and imports within its own boundary.
 - [Plan Migrations Modules](plan-migrations/README.md) — the modules on Source Inventory and Contracts

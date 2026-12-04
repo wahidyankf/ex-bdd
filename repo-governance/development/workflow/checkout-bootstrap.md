@@ -35,6 +35,11 @@ command there.
 - **Triggered by creation, not by intent.** A worktree made for a documentation edit bootstraps too, because its hooks
   and gates can fan out to whatever the edit affects.
 
+Ignored generated files do not arrive either. Where agent adapters are machine-local, a new checkout holds none until
+the bootstrap generates them, per
+[Adapter Generation Hooks](../agents/harness-adapters/004-adapter-generation-hooks.md). A linked worktree reads the
+primary checkout's local override and agent context, so neither is copied into it.
+
 ## Adopter Decision: When It Reruns
 
 **Option** — **Runs on** — **Gains** — **Costs**

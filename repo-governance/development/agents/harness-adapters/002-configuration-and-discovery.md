@@ -67,14 +67,18 @@ A profile whose native subagents cannot dispatch explicitly selects only canonic
 dispatch allowlist. This is the exception to one native adapter per canonical role: native leaves cannot perform nested
 dispatch. This repository currently declares no such main-session role; all canonical agents are leaves.
 
-For a session-inheriting profile, omit tier mappings and model, featureModels, effort, and reasoningEffort pins from
-adapters, settings, shared global sources, and smoke commands. The active session supplies the model; omitted reasoning
-fields use the harness default. Retain the strongest documented native grants and denials for every selected leaf.
+For a session-inheriting profile, commit no tier mapping and no model, featureModels, effort, or reasoningEffort pin in
+adapters, settings, shared global sources, or smoke commands. The active session supplies the model; omitted reasoning
+fields use the harness default. Where agent adapters are machine-local, such a profile may still name the fields that a
+[local override](../../../conventions/structure/local-configuration.md) fills, as the Command Code profile does here, so
+one person may bind a model on their own machine while the committed profile pins nothing. Retain the strongest
+documented native grants and denials for every selected leaf.
 
 Keep declared personal project settings and taste-learning trees local and ignored, preserving contents and active
 learning. This native transaction owns only the declared agent root, never local state or project settings.
 
 When canonical agents change, update the explicit selection in the same change. Audit that it equals every canonical
 leaf, excluding exactly roles declaring `subagent` or nonempty `dispatches`, after regeneration. Declared-profile parity
-checks adapter contents; live discovery and main-session-to-leaf probes check vendor behaviour. Semantic main-session
-compliance remains unenforced by decision because adapter validation cannot judge model conduct.
+compares committed adapters only, so a [machine-local](003-machine-local-agent-adapters.md) agent adapter is judged by
+generating it and reading the result. Live discovery and main-session-to-leaf probes check vendor behaviour. Semantic
+main-session compliance remains unenforced by decision because adapter validation cannot judge model conduct.

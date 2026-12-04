@@ -72,6 +72,20 @@ branch and fast-forwards `main`. Never use a co-author trailer in a commit messa
 - Before any rule edit, follow [Rules Propagation](repo-governance/workflows/quality/rules-propagation.md). A later
   catalog change is taken only through [Adopt Artifact](repo-governance/workflows/adoption/adopt-artifact.md).
 
+## Machine-Local Files
+
+- When a task needs another repository, a notes folder, or another machine, run `./rhino context list` first and never
+  open or commit `agent-context.local.yml`, per
+  [Local Agent Context](repo-governance/conventions/structure/local-agent-context.md).
+- A person's models and efforts go in the ignored `repo-config.local.yml`, per
+  [Local Configuration](repo-governance/conventions/structure/local-configuration.md).
+- Remote compute goes only to machines that listing names, per
+  [Remote Dispatch](repo-governance/development/workflow/resource-aware-development/004-remote-dispatch.md).
+- Hooks generate agent adapters after a merge, a branch change, an install, and a session start; a rebase with local
+  commits skips the merge hook, per
+  [Adapter Generation Hooks](repo-governance/development/agents/harness-adapters/004-adapter-generation-hooks.md).
+- Start Pi at the repository root and trust the project, or its [policy guard](.pi/README.md) does not load.
+
 ## Governance and Agents
 
 | Path               | Holds                                                                          |
@@ -80,11 +94,12 @@ branch and fast-forwards `main`. Never use a co-author trailer in a commit messa
 | `agents/`          | canonical agent definitions                                                    |
 | `.agents/skills/`  | canonical skills, one directory each with a `SKILL.md`                         |
 
-`./rhino harness adapters generate` renders the declared harness adapters from `.agents/` and `repo-config.yml`; never
-hand-edit them. Dispatch every create, modify, update, or delete of code or declarative configuration to the fitting
-`swe-*` agent, except a harness without subagents or a tool repin, per
-[SWE Delegation](repo-governance/development/agents/swe-delegation.md). `pr-review-*` agents run the PR Review gate;
-plan and docs agents run their workflows.
+`./rhino harness adapters generate` renders the declared harness adapters from `agents/`, `.agents/skills/`, and
+`repo-config.yml`; never hand-edit them. Agent adapters are generated on each machine and ignored by Git, so run it
+after cloning and after the first pull past this rule; skill adapters and `CLAUDE.md` stay tracked. Dispatch every
+create, modify, update, or delete of code or declarative configuration to the fitting `swe-*` agent, except a harness
+without subagents or a tool repin, per [SWE Delegation](repo-governance/development/agents/swe-delegation.md).
+`pr-review-*` agents run the PR Review gate; plan and docs agents run their workflows.
 
 In any status update, final message, request, or list to the user, hand over only a step that needs the user's own
 access, presence, or a new decision. The agent carries out every other step itself, including one the user already

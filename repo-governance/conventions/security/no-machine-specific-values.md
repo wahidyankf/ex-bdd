@@ -64,6 +64,9 @@ synthetic value must also be unmistakably synthetic, as [Public Outbound Safety]
 Where a program needs a value that differs between machines, it reads an environment variable declared in the template
 that [Environment Variable Contract][environment-variable-contract] defines. The real file stays ignored.
 
+Values no program reads at run time have other ignored homes: a person's choice of model goes in the local override, and
+a machine's places and dispatch targets in the local agent context, per [Value Homes](../structure/value-homes.md).
+
 ## Before Committing
 
 Review the staged change for every category in What Counts, including every loopback address outside the

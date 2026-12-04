@@ -49,11 +49,26 @@ only on an explicit value. A tier left undeclared in a profile that maps tiers i
 An empty mapping is a designed choice rather than a gap. Emitting a default the repository did not choose replaces the
 harness's current behaviour with a guess frozen at generation time.
 
+## Committed and Machine-Local Adapters
+
+| Adapter family                                    | Where it lives                                                 |
+| ------------------------------------------------- | -------------------------------------------------------------- |
+| instruction adapters                              | committed                                                      |
+| skill adapters                                    | committed                                                      |
+| agent adapters, with their catalog and provenance | machine-local: generated per machine, ignored, never committed |
+
+An agent adapter carries a model and effort, which each person may choose through the
+[local override](../../conventions/structure/local-configuration.md). A committed one would impose one machine's choice
+on everyone and change whenever a tool resolves a newer model.
+[Machine-Local Agent Adapters](harness-adapters/003-machine-local-agent-adapters.md) states what that requires.
+
 ## Generation and Validation Are Separate
 
-`harness adapters generate` renders the declared profile families, catalogs, and provenance atomically from canonical
-input. `harness adapters validate` is read-only and rejects missing, stale, handwritten, or semantically lossy output.
-Regenerating unchanged input is byte-identical, so an adapter edit becomes a diff rather than a surprise.
+`harness adapters generate` renders the declared profile families, catalogs, and provenance from canonical input.
+`harness adapters validate` is read-only. For committed families it rejects missing, stale, handwritten, or semantically
+lossy output, so an adapter edit becomes a diff rather than a surprise. For machine-local families it refuses a tracked
+adapter or local file and an invalid example, and reports no missing or stale adapter: generation is what keeps them
+current. Regenerating unchanged input is byte-identical.
 
 ## Adapters Are Not Canonical Input
 
@@ -62,8 +77,12 @@ and treating it as source creates two authorities.
 
 ## Modules
 
-The instruction body, vendor-specific notes, and harness configuration and discovery are held in ordered modules:
+The instruction body, harness configuration and discovery, machine-local agent adapters, their generation hooks, and the
+Pi policy extension are held in ordered modules:
 
 1. [Instruction Body and Vendor Notes](harness-adapters/001-instruction-body-and-vendor-notes.md)
 2. [Configuration and Discovery](harness-adapters/002-configuration-and-discovery.md), including
    [session-coordinated profiles](harness-adapters/002-configuration-and-discovery.md#session-coordinated-profiles)
+3. [Machine-Local Agent Adapters](harness-adapters/003-machine-local-agent-adapters.md)
+4. [Adapter Generation Hooks](harness-adapters/004-adapter-generation-hooks.md)
+5. [Pi Policy Extension](harness-adapters/005-pi-policy-extension.md)

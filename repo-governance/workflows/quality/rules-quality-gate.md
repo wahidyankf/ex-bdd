@@ -40,7 +40,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Internal links and index entries    | the link validator        | `rhino md internal-link validate`       |
 | Word budgets                        | the word-budget validator | `rhino governance word-budget validate` |
 | Front matter                        | the metadata validator    | `rhino metadata validate`               |
-| Harness adapters match their source | the adapter validator     | `rhino harness adapters validate`       |
+| Committed adapters match source     | the adapter validator     | `rhino harness adapters validate`       |
 
 An adopting repository replaces the last column with the tools its declared gate runs. A property no tool of its own
 owns leaves the table and becomes judgeable.

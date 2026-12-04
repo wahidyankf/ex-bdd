@@ -10,7 +10,8 @@ be bound; see [the example](../repo-config.local.example.yml).
 
 ## Contents
 
-- [Settings](settings.json) — One repository policy endpoint and any existing repository event hooks.
+- [Settings](settings.json) — One repository policy endpoint, session-start adapter
+  [generation](../scripts/generate-local-adapters.sh), and any other repository event hooks.
 - [Hooks](hooks/README.md) — Native policy transport and synthetic selector regression.
 
 Repository policy remains local; personal approval defaults and FERRET capture belong to global configuration. Source
