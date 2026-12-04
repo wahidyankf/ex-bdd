@@ -184,6 +184,8 @@ records their status.
 | `public-safety-tests`    | pr, main | `bash scripts/public-safety/tests/run.sh`      | Leak scanner regression     |
 | `agent-hippo-guard-test` | pr, main | `bash scripts/agent-hippo-guard.test.sh`       | HIPPO guard tests           |
 | `tracked-paths-tests`    | pr       | `bash scripts/check-tracked-paths.test.sh`     | Forbidden-path guard tests  |
+| `local-adapters-tests`   | pr       | `bash scripts/generate-local-adapters.test.sh` | Adapter generation hooks    |
+| `pi-agent-policy-tests`  | pr       | `bash scripts/pi-agent-policy.test.sh`         | Pi policy extension         |
 
 - Scope: every entry runs at global scope, because the repository is one Elixir project.
 - Test levels: `mix-test` runs every test not tagged `integration` or `e2e` and fails below the 99% unit floor.
