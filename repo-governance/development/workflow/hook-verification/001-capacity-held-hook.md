@@ -48,8 +48,8 @@ pre-authorizes `--no-verify` on `git commit` and `git push` for such a branch la
 [the integration path](../integration-path.md) — worktree to pull request to merge — with no per-instance prompt when
 every condition below holds, superseding the earlier HIPPO-congestion-only pre-authorization.
 
-- The branch is a task-owned worktree branch whose only route to `main` is its pull request. Direct pushes to `main`
-  stay excluded: explicit per-instance authorization still applies.
+- The branch is a task-owned worktree branch whose only route to `main` is its pull request. A direct push to `main` is
+  never permitted: no authorization and no exception allows one.
 - A hook that reported a violation is fixed at its cause; no reported finding is skipped. The outbound safety screens
   have no bypass — the tracked-tree screen and the per-commit range screen both exit `0`, with no leak-review finding,
   run manually. The `commit-msg` hook stays enabled.
