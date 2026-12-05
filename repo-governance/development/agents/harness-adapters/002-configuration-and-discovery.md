@@ -66,7 +66,8 @@ recorded substitute reads as enforcement to everyone who did not read the record
 A profile whose native subagents cannot dispatch explicitly selects only canonical leaf agents. Any role declaring
 `subagent` or nonempty `dispatches` is read completely in the main session and coordinated there under its named
 dispatch allowlist. This is the exception to one native adapter per canonical role: native leaves cannot perform nested
-dispatch. This repository currently declares no such main-session role; all canonical agents are leaves.
+dispatch. This repository currently declares two such main-session roles, `swe-orchestrator` and `plan-leg-executor`;
+its other canonical agents are leaves.
 
 For a session-inheriting profile, commit no tier mapping and no model, featureModels, effort, or reasoningEffort pin in
 adapters, settings, shared global sources, or smoke commands. The active session supplies the model; omitted reasoning
