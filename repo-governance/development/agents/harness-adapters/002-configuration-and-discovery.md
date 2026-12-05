@@ -36,9 +36,9 @@ activation failure. Tracked project configuration excludes protected indexing pa
 ignored. Native role translations must preserve semantic capability grants and denials, verified in the actual harness.
 OpenCode Serena registration is deferred because its hooks cannot attest the selected MCP client.
 
-Codex 0.161 retains its existing global and repository-native guards. Serena and new destination routing are deferred:
-its [release role loader][role] omits MCP overrides, and native shell hook payloads omit the requested working
-directory. No role-local MCP environment or filter enforcement is claimed.
+The only tracked Codex file, `.codex/hooks.json`, holds a SessionStart hook that generates adapters. Serena and new
+destination routing are deferred: Codex 0.161's [release role loader][role] omits MCP overrides, and its native shell
+hook payloads omit the requested working directory. No role-local MCP environment or filter enforcement is claimed.
 
 [role]: https://github.com/openai/codex/blob/979011409de0a60b52f179721948e65531d26144/codex-rs/core/src/agent/role.rs
 
