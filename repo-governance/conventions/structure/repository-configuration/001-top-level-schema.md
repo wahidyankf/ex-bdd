@@ -16,6 +16,7 @@ when_to_use: >-
 | `repository`  | repository-owned identity and structural policy       |
 | `scan`        | explicit walk exclusions                              |
 | `harness`     | canonical meaning, requirements, and adapter profiles |
+| `context`     | machine-local context file and its tracked example    |
 | `policies`    | opt-in Markdown, governance, and convention policy    |
 | `environment` | declared environment safety contract                  |
 | `toolchains`  | direct probe and provision policy                     |
