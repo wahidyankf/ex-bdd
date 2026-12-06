@@ -67,4 +67,4 @@ if ! git show-ref --verify --quiet "refs/tags/$VERSION_TAG"; then
 fi
 git push --atomic origin "$RELEASE_COMMIT:refs/heads/main" "refs/tags/$VERSION_TAG"
 echo "Release $VERSION_TAG complete!"
-echo "Create GitHub release: https://github.com/huddlz-hq/cucumber/releases/new?tag=$VERSION_TAG"
+echo "Create GitHub release: https://github.com/wahidyankf/ex-bdd/releases/new?tag=$VERSION_TAG"

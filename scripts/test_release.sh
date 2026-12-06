@@ -119,5 +119,7 @@ for tag_type in new lightweight annotated; do
   [ "$(git rev-parse 'v1.0.0^{commit}')" = "$(git rev-parse HEAD)" ]
   grep -q '^dev hex.publish$' "$CALLS"
   grep -q '^push push --atomic ' "$CALLS"
+  grep -qF 'https://github.com/wahidyankf/ex-bdd/releases/new?tag=v1.0.0' "$test_dir/output"
+  ! grep -q 'huddlz-hq' "$test_dir/output"
   echo "PASS: $case_name"
 done
