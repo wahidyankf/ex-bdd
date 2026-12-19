@@ -213,6 +213,7 @@ jobs:
       # Temporary diagnosis: records the exit status of mix validate and of its docs step, one by one.
       - name: mix validate, with exit statuses
         run: |
+          set +e
           mix validate
           rc=$?
           echo "mix validate exit $rc"
