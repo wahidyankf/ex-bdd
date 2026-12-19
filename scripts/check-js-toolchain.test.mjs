@@ -5,6 +5,7 @@ import {
   copyFileSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -226,6 +227,7 @@ function runCheckFiles(files) {
     "package.json": "{}\n",
     ...files,
   })) {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
     writeFileSync(path.join(dir, name), text, "utf8");
   }
   for (const args of [
@@ -249,7 +251,7 @@ function runCheckFiles(files) {
 const PNPM_PACKAGE = JSON.stringify({ packageManager: "pnpm@12.29.0" });
 const PNPM_LOCK = "lockfileVersion: '9.0'\n";
 const MISE_OK =
-  '[tools]\nerlang = "29.1.2"\nelixir = "1.20.4-otp-29"\nnode = "24.22.3"\npnpm = "12.29.0"\n';
+  '[tools]\nerlang = "29.1.2"\nelixir = "1.20.4-otp-29"\nnode = "24.24.0"\npnpm = "12.29.0"\n';
 
 await describe("js toolchain check, rules 1, 2, and 6", async () => {
   await test("a packageManager that is not an exact pnpm pin fails rule 1", () => {
@@ -297,7 +299,7 @@ await describe("js toolchain check, rules 1, 2, and 6", async () => {
   await test(".mise.toml without the erlang pin fails rule 6", () => {
     const result = runCheckFiles({
       ".mise.toml":
-        '[tools]\nelixir = "1.20.4-otp-29"\nnode = "24.22.3"\npnpm = "12.29.0"\n',
+        '[tools]\nelixir = "1.20.4-otp-29"\nnode = "24.24.0"\npnpm = "12.29.0"\n',
       "package.json": PNPM_PACKAGE,
       "pnpm-lock.yaml": PNPM_LOCK,
     });
@@ -309,4 +311,80 @@ await describe("js toolchain check, rules 1, 2, and 6", async () => {
       result.stderr,
     );
   });
+});
+
+await describe("js toolchain check, remaining rule groups", async () => {
+  /** @type {[string, Record<string, string>, string][]} */
+  const cases = [
+    [
+      "3",
+      { "pnpm-workspace.yaml": "minimumReleaseAge: 1\n" },
+      "minimumReleaseAge to 10080",
+    ],
+    [
+      "4",
+      { ".github/workflows/test.yml": "- run: pnpm install\n" },
+      "installs without --frozen-lockfile",
+    ],
+    [
+      "6",
+      { ".github/workflows/test.yml": "node-version: 24\n" },
+      "sets a Node.js version outside mise",
+    ],
+    ["7", { "package.json": PNPM_PACKAGE }, "lint script must pass"],
+    [
+      "8",
+      { "example.mjs": "// oxlint-disable\n" },
+      "disable directive without one rule and a reason",
+    ],
+    [
+      "9",
+      {
+        "package.json": JSON.stringify({
+          devDependencies: { prettier: "3.0.0" },
+          packageManager: "pnpm@12.29.0",
+        }),
+      },
+      "a formatter or linter the convention retires",
+    ],
+    [
+      "14",
+      { ".mise.toml": MISE_OK, Dockerfile: "FROM node:24.22.3\n" },
+      "not the .mise.toml node version",
+    ],
+    [
+      "15",
+      {
+        "repo-config.yml": "id: js-typecheck\n",
+        "tsconfig.json": '{"compilerOptions":{"strict":false}}\n',
+      },
+      "compilerOptions.strict to true",
+    ],
+  ];
+  await Promise.all(
+    cases.map(([rule, files, expected]) =>
+      test(`rule ${rule} rejects its invalid input`, () => {
+        const result = runCheckFiles(files);
+        assert.notEqual(result.status, 0);
+        assert.ok(
+          result.stderr.includes(`rule ${rule}:`) &&
+            result.stderr.includes(expected),
+          result.stderr,
+        );
+      }),
+    ),
+  );
+});
+
+await test("mise actions install only Node and pnpm", () => {
+  const workflow = readFileSync(
+    path.join(repoRoot, ".github/workflows/pr-quality-gate.yml"),
+    "utf8",
+  );
+  const actions =
+    workflow.match(
+      /- uses: jdx\/mise-action@[^\n]+\n\s+with:\n\s+version: [^\n]+\n\s+install_args: node pnpm/gu,
+    ) ?? [];
+  const expectedJobCount = 4;
+  assert.equal(actions.length, expectedJobCount);
 });
