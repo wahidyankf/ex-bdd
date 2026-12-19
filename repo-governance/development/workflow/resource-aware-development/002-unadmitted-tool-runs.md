@@ -8,8 +8,7 @@ when_to_use: >-
 
 # Unadmitted Tool Runs
 
-Copy of the HIPPO guard's rules from hippo `main` (5fad230), re-based for this repository. The rules below describe this
-repository's guard, which is synced from the same source.
+Copy of hippo `main` (5fad230), re-based for this repository.
 
 Runs of `oxfmt` and `markdownlint-cli2`, in any mode over any files, need no admission. Each pass is bounded and
 restartable, so queueing it behind heavy runs wastes time and saves no capacity. All other compute stays guarded.
@@ -53,8 +52,7 @@ script that runs its own `./hippo run`, such as `lint`, is started as `pnpm run 
   `x`.
 - `yarn` and `yarnpkg`, bare (an install) or with any verb except `test` and `run`. `yarn run <name>` runs the binary of
   that name when no package script has it, and the guard cannot read package scripts, so `run` is allowed only for the
-  four standard targets of rule C14 of the Test and Gate Contract, for `lint`, and for `test`, with no flag before the
-  name.
+  four standard targets of rule C14, for `lint`, and for `test`, with no flag before the name.
 - A version suffix such as `oxfmt@0.82.0`, a path, any other tool, any other flag before the tool, and a quoted tool
   name, which fails closed.
 - A compound line in which any other segment is guarded compute.
