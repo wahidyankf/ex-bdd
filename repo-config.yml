@@ -886,15 +886,86 @@ gates:
             range:
               source: explicit-range
               range: explicit
-    - id: markdown-format
+    - id: format-check
       type: check
       command:
-        executable: npx
+        executable: pnpm
         args:
-          - literal: --no-install
-          - literal: prettier
+          - literal: exec
+          - literal: oxfmt
           - literal: --check
           - literal: .
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: js-lint
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - literal: exec
+          - literal: oxlint
+          - literal: -c
+          - literal: .oxlintrc.json
+          - literal: --deny-warnings
+          - literal: --type-aware
+          - literal: .
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: js-typecheck
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - literal: exec
+          - literal: tsc
+          - literal: -p
+          - literal: tsconfig.json
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: js-toolchain-tests
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: --test
+          - literal: scripts/check-js-toolchain.test.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: format-staged-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/format-staged.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: js-audit
+      type: check
+      command:
+        executable: pnpm
+        args:
+          - literal: audit
+          - literal: --audit-level=moderate
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: js-toolchain
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: scripts/check-js-toolchain.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."

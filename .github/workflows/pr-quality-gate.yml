@@ -42,12 +42,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
-      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       # Proves the pinned RHINO release resolves and verifies on an empty cache.
       - name: Pinned RHINO bootstrap
@@ -65,7 +65,8 @@ jobs:
           export PATH="${GITHUB_WORKSPACE}/node_modules/.bin:${PATH}"
           ./hippo run --class ephemeral --resource-tier light --disk-path . -- \
             ./rhino gate run --surface pull-request \
-            --entry markdown-format --entry markdown-line-length \
+            --entry format-check --entry markdown-line-length \
+            --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests --entry format-staged-tests \
             --entry word-budget --entry internal-links --entry mermaid \
             --entry md-naming --entry directory-map --entry quality-gates \
             --entry artifact-metadata --entry harness-adapters \
@@ -87,12 +88,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
-      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - name: Run the public-safety and commit-message entries
         env:
@@ -119,12 +120,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
-      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       # The Elixir and OTP versions match mise.toml.
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
@@ -218,12 +219,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          node-version: "24.22.3"
-          cache: npm
+          version: 2026.12.6
 
-      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- npm ci
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
