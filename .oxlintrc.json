@@ -146,15 +146,7 @@
       }
     },
     {
-      // (b) it bans a language feature the code legitimately uses.
-      "files": ["commitlint.config.mjs"],
-      "rules": {
-        // commitlint reads its configuration through the default export, the shape its loader requires.
-        "import/no-default-export": "off"
-      }
-    },
-    {
-      // (c) it bans the platform the code runs on; OpenCode and Pi load these plugins by their default export.
+      // (b) it bans the platform the code runs on; OpenCode and Pi load these plugins by their default export.
       "files": [".opencode/plugins/**", ".pi/extensions/**"],
       "rules": {
         // The host loader reads each plugin through its default export.
