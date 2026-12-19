@@ -179,6 +179,7 @@ jobs:
     env:
       MIX_ENV: test
     strategy:
+      fail-fast: false
       matrix:
         include:
           - elixir: "1.18.0"
@@ -208,7 +209,13 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
-      - run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix validate
+      # Temporary A/B: the bare step is main's configuration, the wrapped step is the one under review.
+      - name: mix validate, bare (main's configuration)
+        continue-on-error: true
+        run: mix validate
+
+      - name: mix validate, under the HIPPO wrapper
+        run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix validate
 
   # The main surface, after a push to main. It runs every registry entry with a main
   # run-on, which repeats most pull-request entries on the merged tree and adds test-e2e.
