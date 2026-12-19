@@ -127,7 +127,7 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
-      # The Elixir and OTP versions match mise.toml.
+      # The Elixir and OTP versions match .mise.toml.
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           elixir-version: "1.20.4"
@@ -169,7 +169,7 @@ jobs:
   # The Elixir and OTP matrix is a compatibility job outside the registry. Each pair
   # runs only `mix validate`, a mix alias that repeats the format, credo, compile, and
   # test commands and adds hex audit, unused-dependency, release-script, and package
-  # build checks. The 1.20.4 and 29.1.2 pair matches mise.toml.
+  # build checks. The 1.20.4 and 29.1.2 pair matches .mise.toml.
   elixir:
     name: Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}
     if: github.event_name == 'pull_request'

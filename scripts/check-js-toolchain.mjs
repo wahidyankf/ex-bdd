@@ -12,6 +12,9 @@ const PNPM_PIN = /^pnpm@\d+\.\d+\.\d+$/u;
 const EXACT_VERSION = /^\d+\.\d+\.\d+$/u;
 const NODE_PIN = /^node\s*=\s*"(?<version>\d+\.\d+\.\d+)"\s*$/mu;
 const MISE_PNPM_PIN = /^pnpm\s*=\s*"(?<version>\d+\.\d+\.\d+)"\s*$/mu;
+const MISE_ERLANG_PIN = /^erlang\s*=\s*"(?<version>\d+\.\d+(?:\.\d+)?)"\s*$/mu;
+const MISE_ELIXIR_PIN =
+  /^elixir\s*=\s*"(?<version>\d+\.\d+\.\d+-otp-\d+)"\s*$/mu;
 const MIN_RELEASE_AGE = /^minimumReleaseAge:\s*10080\s*$/mu;
 const DIRECTIVE = /(?:oxlint|eslint)-disable/u;
 const DIRECTIVE_FORM =
@@ -172,6 +175,9 @@ function checkPackage(files, pkg) {
  * @returns {string | null}
  */
 function checkMise(files, pkg) {
+  if (files.includes("mise.toml")) {
+    fail("6", "mise.toml duplicates .mise.toml; keep one mise config");
+  }
   if (!files.includes(".mise.toml")) {
     fail("6", ".mise.toml is not tracked");
     return null;
@@ -189,6 +195,14 @@ function checkMise(files, pkg) {
     fail(
       "6",
       ".mise.toml pins pnpm to a version other than packageManager in package.json",
+    );
+  }
+  const erlang = MISE_ERLANG_PIN.exec(text)?.groups?.version;
+  const elixir = MISE_ELIXIR_PIN.exec(text)?.groups?.version;
+  if (erlang === undefined || elixir === undefined) {
+    fail(
+      "6",
+      ".mise.toml must pin erlang and elixir (with its -otp- suffix) to exact versions",
     );
   }
   for (const [index, line] of text.split("\n").entries()) {

@@ -44,4 +44,4 @@ the stricter form cannot pass by design.
 
 ## Version Sources
 
-- `elixir` and `erlang`: `mise.toml` pins 1.20.4-otp-29 and 29.1.2; `mix.exs` declares the `~> 1.18` floor.
+- `elixir` and `erlang`: `.mise.toml` pins 1.20.4-otp-29 and 29.1.2; `mix.exs` declares the `~> 1.18` floor.
