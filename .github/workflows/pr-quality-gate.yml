@@ -175,6 +175,9 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Main's CI ran this matrix with MIX_ENV=test for the whole job, so every pair keeps that environment.
+    env:
+      MIX_ENV: test
     strategy:
       matrix:
         include:
