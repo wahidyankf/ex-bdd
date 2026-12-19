@@ -46,7 +46,7 @@ Module status, as [Conformance Record](quality/checks/test-and-gate-contract/007
 | ---- | -------------- | -------------------------------------------------------------------------------------------- |
 | C1   | adopted        | `repo-config.yml` is the one registry, dispatched by `gate run`                              |
 | C2   | open           | `gates.wiring` is declared; `gate wiring validate` passes                                    |
-| C3   | open           | `npm ci` installs the hooks; no check fails when they are missing                            |
+| C3   | open           | `pnpm install` installs the hooks; no check fails when they are missing                      |
 | C4   | open           | RHINO and HIPPO are pinned; hosted actions pin full commit SHAs                              |
 | C5   | open           | no network-denied run is recorded as evidence                                                |
 | C6   | open           | `main` holds pull-request checks; the hooks hold only their own                              |

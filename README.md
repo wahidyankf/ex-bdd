@@ -368,11 +368,11 @@ license.
 
 ### Working in a checkout
 
-Coding-agent adapters are generated on your machine and ignored by Git. The `npm ci` install step, the Git hooks, and
-several harnesses' session starts run `./rhino harness adapters generate --local`; run
-`./rhino harness adapters generate` yourself after cloning without `npm ci`, or when you see their warning. The first
-pull past the change that untracked them deletes the old copies, so generate again. A `git pull --rebase` with local
-commits runs no post-merge hook.
+Coding-agent adapters are generated on your machine and ignored by Git. The `pnpm install --frozen-lockfile` step, the
+Git hooks, and several harnesses' session starts run `./rhino harness adapters generate --local`; run
+`./rhino harness adapters generate` yourself after cloning without `pnpm install`, or when you see their warning. The
+first pull past the change that untracked them deletes the old copies, so generate again. A `git pull --rebase` with
+local commits runs no post-merge hook.
 
 Two ignored files customize one machine. Copy `repo-config.local.example.yml` to `repo-config.local.yml` to choose your
 own models, or `agent-context.local.example.yml` to `agent-context.local.yml` to say where your other projects and
