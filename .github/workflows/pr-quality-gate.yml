@@ -210,10 +210,17 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
-      # Bare, as main's CI ran it. Under the HIPPO wrapper the same command exits 1 after its docs build on
-      # every pair while the tests and release checks pass; see the commit that made this change.
-      - name: mix validate
-        run: mix validate
+      # Temporary diagnosis: records the exit status of mix validate and of its docs step, one by one.
+      - name: mix validate, with exit statuses
+        run: |
+          mix validate
+          rc=$?
+          echo "mix validate exit $rc"
+          MIX_ENV=dev mix docs --warnings-as-errors
+          echo "mix docs (dev, warnings as errors) exit $?"
+          MIX_ENV=dev mix docs
+          echo "mix docs (dev) exit $?"
+          exit $rc
 
   # The main surface, after a push to main. It runs every registry entry with a main
   # run-on, which repeats most pull-request entries on the merged tree and adds test-e2e.
