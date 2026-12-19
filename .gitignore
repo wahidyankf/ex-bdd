@@ -25,7 +25,7 @@ ex_bdd-*.tar
 # Transient local worktrees (see extract-ex-bdd merge).
 /worktrees/
 
-# Repository tooling (Prettier, markdownlint-cli2, husky) installs here and is never committed.
+# Repository tooling (oxlint, oxfmt, TypeScript, markdownlint-cli2, commitlint, husky) installs here and is never committed.
 /node_modules/
 
 # Track Serena project policy; keep generated and personal state local.

@@ -35,7 +35,7 @@ The checker reports none of these properties. The pipeline on the exact head run
 
 | Property                        | Owned by                  | This catalog runs                       |
 | ------------------------------- | ------------------------- | --------------------------------------- |
-| Formatting and Markdown rules   | the formatter and linter  | `prettier`, `markdownlint-cli2`         |
+| Formatting and Markdown rules   | the formatter and linter  | `oxfmt`, `markdownlint-cli2`            |
 | Front matter                    | the metadata validator    | `rhino metadata validate`               |
 | Internal links                  | the link validator        | `rhino md internal-link validate`       |
 | Word budgets                    | the word-budget validator | `rhino governance word-budget validate` |

@@ -160,7 +160,7 @@ records their status.
 | `public-safety`           | pr, main | `bash scripts/public-safety/check.sh`           | Leak screen of the tree     |
 | `public-safety-message`   | pr       | `bash scripts/public-safety/check.sh`           | Leak screen of message      |
 | `public-safety-range`     | pp, pr   | `bash scripts/public-safety/check.sh`           | Leak screen of commit range |
-| `markdown-format`         | pr, main | `npx --no-install prettier --check .`           | Prettier formatting         |
+| `format-check`            | pr, main | `pnpm exec oxfmt --check .`                     | oxfmt formatting            |
 | `markdown-line-length`    | pr, main | `bash scripts/check-markdown-line-length.sh`    | Markdown lines at most 120  |
 | `mix-format`              | pr, main | `mix format --check-formatted`                  | Elixir formatting           |
 | `mix-credo`               | pr, main | `mix credo --strict`                            | Credo strict lint           |
