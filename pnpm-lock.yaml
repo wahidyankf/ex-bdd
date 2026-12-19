@@ -183,10 +183,10 @@ settings:
 
 overrides:
   fast-uri: '>=3.1.9 <4'
-  katex: '>=0.18.2'
-  markdown-it: '>=15.0.3'
-  semver: '>=7.8.6'
-  smol-toml: '>=1.9.0'
+  katex: '>=0.18.2 <1'
+  markdown-it: '>=15.0.3 <16'
+  semver: '>=7.8.6 <8'
+  smol-toml: '>=1.9.0 <2'
 
 importers:
 
