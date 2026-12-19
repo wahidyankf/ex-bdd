@@ -44,8 +44,8 @@ before opening it and a validator can check that prediction mechanically.
 - [Document Word Budget](document-word-budget.md)
 - [Governance Layers](governance-layers.md)
 - [JavaScript Toolchain](javascript-toolchain.md)
-- [JavaScript Toolchain Modules](javascript-toolchain-details/README.md) — the ordered modules on the package manager,
-  Node.js, linting, formatting, other tools, and enforcement
+- [JavaScript Toolchain Modules](javascript-toolchain/README.md) — the ordered modules on the package manager, Node.js,
+  linting, formatting, other tools, and enforcement
 - [Local Agent Context](local-agent-context.md)
 - [Local Configuration](local-configuration.md)
 - [Stack Packs](stack-packs.md)

@@ -26,11 +26,11 @@ violated. Exact pins live where the repository pins tools.
 
 Read every ordered module below. Together they hold the complete rules.
 
-1. [Package Manager and Node.js](javascript-toolchain-details/001-package-manager-and-node.md): rules 1 to 6.
-2. [Linting and Formatting](javascript-toolchain-details/002-linting-and-formatting.md): rules 7 to 10 and 13.
-3. [Remaining Tools, Docker, and Teaching](javascript-toolchain-details/003-remaining-tools-docker-and-teaching.md):
-   rules 11, 12, 14, and 15.
-4. [Enforcement](javascript-toolchain-details/004-enforcement.md): the disposition of every rule.
+1. [Package Manager and Node.js](javascript-toolchain/001-package-manager-and-node.md): rules 1 to 6.
+2. [Linting and Formatting](javascript-toolchain/002-linting-and-formatting.md): rules 7 to 10 and 13.
+3. [Remaining Tools, Docker, and Teaching](javascript-toolchain/003-remaining-tools-docker-and-teaching.md): rules 11,
+   12, 14, and 15.
+4. [Enforcement](javascript-toolchain/004-enforcement.md): the disposition of every rule.
 
 ## Related
 
