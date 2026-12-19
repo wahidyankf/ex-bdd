@@ -1,0 +1,210 @@
+// Tests for scripts/check-js-toolchain.mjs: an oxlint rule with options needs a one-line reason directly above it (rule 13).
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, describe, test } from "node:test";
+
+const repoRoot = path.resolve(import.meta.dirname, "..");
+const checkScript = path.join(repoRoot, "scripts", "check-js-toolchain.mjs");
+/** @type {string[]} */
+const scratchDirs = [];
+
+after(() => {
+  for (const dir of scratchDirs) {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+/**
+ * A git environment without the GIT_* variables a hook exports, so the temporary repository is its own.
+ * @returns {Record<string, string>}
+ */
+function isolatedEnv() {
+  /** @type {Record<string, string>} */
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && !key.startsWith("GIT_")) {
+      env[key] = value;
+    }
+  }
+  return env;
+}
+
+/**
+ * Runs the check over a temporary tracked tree whose only interesting file is .oxlintrc.json.
+ * @param {string} oxlintrc
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
+function runCheck(oxlintrc) {
+  const dir = mkdtempSync(path.join(tmpdir(), "js-toolchain-check-"));
+  scratchDirs.push(dir);
+  mkdirSync(path.join(dir, "scripts"));
+  copyFileSync(
+    checkScript,
+    path.join(dir, "scripts", "check-js-toolchain.mjs"),
+  );
+  writeFileSync(path.join(dir, ".oxlintrc.json"), oxlintrc, "utf8");
+  writeFileSync(path.join(dir, "package.json"), "{}\n", "utf8");
+  for (const args of [
+    ["init", "-q"],
+    ["add", "-A"],
+  ]) {
+    const git = spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      env: isolatedEnv(),
+    });
+    assert.equal(git.status, 0, git.stderr);
+  }
+  return spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: isolatedEnv(),
+  });
+}
+
+/**
+ * @param {string} oxlintrc
+ * @returns {number} the one-based line of the rule that carries the options object
+ */
+function ruleLine(oxlintrc) {
+  const lines = oxlintrc.split("\n");
+  const found = lines.findIndex((line) =>
+    line.includes("eslint/no-magic-numbers"),
+  );
+  assert.notEqual(found, -1, "the fixture names no rule");
+  return found + 1;
+}
+
+/**
+ * @param {string} oxlintrc
+ * @returns {string} the finding a rule without a reason must produce
+ */
+function missingReasonFinding(oxlintrc) {
+  return `rule 13: .oxlintrc.json:${ruleLine(oxlintrc)} has no one-line reason directly above it`;
+}
+
+const WITHOUT_REASON = `{
+  "rules": {
+    "eslint/no-magic-numbers": [
+      "error",
+      { "ignore": [-1, 0, 1] }
+    ]
+  }
+}
+`;
+
+const WITH_REASON = `{
+  "rules": {
+    // Relaxed for structural numbers only.
+    "eslint/no-magic-numbers": [
+      "error",
+      { "ignore": [-1, 0, 1] }
+    ]
+  }
+}
+`;
+
+const OBJECT_FORM_PLUGIN = `{
+  "jsPlugins": [
+    {
+      "name": "example",
+      "specifier": "example-plugin"
+    }
+  ],
+  "rules": {
+    // Relaxed for structural numbers only.
+    "eslint/no-magic-numbers": [
+      "error",
+      { "ignore": [-1, 0, 1] }
+    ]
+  }
+}
+`;
+
+const ARRAY_OF_OBJECTS_OPTION = `{
+  "rules": {
+    // Relaxed for the generated fixtures only.
+    "eslint/no-magic-numbers": [
+      "error",
+      {
+        "patterns": [
+          { "group": "generated" }
+        ]
+      }
+    ]
+  }
+}
+`;
+
+const OVERRIDE_WITHOUT_REASON = `{
+  "overrides": [
+    {
+      "files": ["**/*.ts"],
+      "rules": {
+        "eslint/no-magic-numbers": ["error", { "ignore": [-1, 0, 1] }]
+      }
+    }
+  ]
+}
+`;
+
+const OVERRIDE_WITH_REASON = `{
+  "overrides": [
+    {
+      "files": ["**/*.ts"],
+      "rules": {
+        // Relaxed for the typed fixtures only.
+        "eslint/no-magic-numbers": ["error", { "ignore": [-1, 0, 1] }]
+      }
+    }
+  ]
+}
+`;
+
+await describe("js toolchain check, rule 13", async () => {
+  await test("an options object without a reason fails the check", () => {
+    const result = runCheck(WITHOUT_REASON);
+    assert.notEqual(result.status, 0, result.stderr);
+    assert.ok(
+      result.stderr.includes(missingReasonFinding(WITHOUT_REASON)),
+      result.stderr,
+    );
+  });
+
+  await test("an options object with a reason above it raises no rule 13 finding", () => {
+    const result = runCheck(WITH_REASON);
+    assert.ok(!result.stderr.includes("rule 13"), result.stderr);
+  });
+
+  await test("an object-form jsPlugins entry is plugin configuration, not a rule", () => {
+    const result = runCheck(OBJECT_FORM_PLUGIN);
+    assert.ok(!result.stderr.includes("rule 13"), result.stderr);
+  });
+
+  await test("a rule option holding an array of objects is not a rule of its own", () => {
+    const result = runCheck(ARRAY_OF_OBJECTS_OPTION);
+    assert.ok(!result.stderr.includes("rule 13"), result.stderr);
+  });
+
+  await test("an options rule under an overrides entry without a reason fails", () => {
+    const result = runCheck(OVERRIDE_WITHOUT_REASON);
+    assert.ok(
+      result.stderr.includes(missingReasonFinding(OVERRIDE_WITHOUT_REASON)),
+      result.stderr,
+    );
+  });
+
+  await test("an options rule under an overrides entry with a reason passes", () => {
+    const result = runCheck(OVERRIDE_WITH_REASON);
+    assert.ok(!result.stderr.includes("rule 13"), result.stderr);
+  });
+});
