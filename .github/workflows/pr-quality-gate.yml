@@ -210,17 +210,21 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
-      # Temporary diagnosis: records the exit status of mix validate and of its docs step, one by one.
+      # Temporary diagnosis: exit statuses of the docs chain, run alone after mix validate.
       - name: mix validate, with exit statuses
         run: |
           set +e
           mix validate
           rc=$?
           echo "mix validate exit $rc"
-          MIX_ENV=dev mix docs --warnings-as-errors
-          echo "mix docs (dev, warnings as errors) exit $?"
-          MIX_ENV=dev mix docs
-          echo "mix docs (dev) exit $?"
+          MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors
+          echo "chain exit $?"
+          MIX_ENV=dev mix do hex.build + docs
+          echo "hex.build + docs exit $?"
+          MIX_ENV=dev mix compile --warnings-as-errors
+          echo "dev compile exit $?"
+          mix cmd env MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors
+          echo "mix cmd chain exit $?"
           exit $rc
 
   # The main surface, after a push to main. It runs every registry entry with a main
