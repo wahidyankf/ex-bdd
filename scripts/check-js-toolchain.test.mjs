@@ -267,9 +267,9 @@ await describe("js toolchain check, rules 1, 2, and 6", async () => {
 
   await test("an npm lock file tracked beside pnpm-lock.yaml fails rule 2", () => {
     const result = runCheckFiles({
+      "package-lock.json": "{}\n",
       "package.json": PNPM_PACKAGE,
       "pnpm-lock.yaml": PNPM_LOCK,
-      "package-lock.json": "{}\n",
     });
     assert.notEqual(result.status, 0);
     assert.ok(
@@ -280,10 +280,10 @@ await describe("js toolchain check, rules 1, 2, and 6", async () => {
 
   await test("a second mise config beside .mise.toml fails rule 6", () => {
     const result = runCheckFiles({
-      "package.json": PNPM_PACKAGE,
-      "pnpm-lock.yaml": PNPM_LOCK,
       ".mise.toml": MISE_OK,
       "mise.toml": '[tools]\nerlang = "29.1.2"\n',
+      "package.json": PNPM_PACKAGE,
+      "pnpm-lock.yaml": PNPM_LOCK,
     });
     assert.notEqual(result.status, 0);
     assert.ok(
@@ -296,10 +296,10 @@ await describe("js toolchain check, rules 1, 2, and 6", async () => {
 
   await test(".mise.toml without the erlang pin fails rule 6", () => {
     const result = runCheckFiles({
-      "package.json": PNPM_PACKAGE,
-      "pnpm-lock.yaml": PNPM_LOCK,
       ".mise.toml":
         '[tools]\nelixir = "1.20.4-otp-29"\nnode = "24.22.3"\npnpm = "12.29.0"\n',
+      "package.json": PNPM_PACKAGE,
+      "pnpm-lock.yaml": PNPM_LOCK,
     });
     assert.notEqual(result.status, 0);
     assert.ok(
