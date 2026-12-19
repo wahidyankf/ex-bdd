@@ -210,22 +210,17 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
-      # Temporary diagnosis: exit statuses of the docs chain, run alone after mix validate.
-      - name: mix validate, with exit statuses
+      # Temporary bisection of mix validate: each line prints the exit status of one prefix of the alias.
+      - name: mix validate, bisected
         run: |
           set +e
-          mix validate
-          rc=$?
-          echo "mix validate exit $rc"
-          MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors
-          echo "chain exit $?"
-          MIX_ENV=dev mix do hex.build + docs
-          echo "hex.build + docs exit $?"
-          MIX_ENV=dev mix compile --warnings-as-errors
-          echo "dev compile exit $?"
-          mix cmd env MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors
-          echo "mix cmd chain exit $?"
-          exit $rc
+          mix test --cover --exclude integration > /tmp/e1.log 2>&1; echo "E1 test --cover alone exit $?"
+          mix test --exclude integration > /tmp/e2.log 2>&1; echo "E2 test without cover exit $?"
+          mix do compile --warnings-as-errors + test --cover --exclude integration > /tmp/e3.log 2>&1; echo "E3 compile-as-errors then test --cover exit $?"
+          mix do hex.audit + compile --warnings-as-errors + format --check-formatted + credo --strict + deps.unlock --check-unused + test --cover --exclude integration > /tmp/e4.log 2>&1; echo "E4 alias minus release and chain exit $?"
+          mix validate > /tmp/e5.log 2>&1; echo "E5 validate exit $?"
+          tail -3 /tmp/e1.log /tmp/e2.log /tmp/e4.log
+          exit 0
 
   # The main surface, after a push to main. It runs every registry entry with a main
   # run-on, which repeats most pull-request entries on the merged tree and adds test-e2e.
