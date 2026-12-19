@@ -334,7 +334,8 @@ await describe("js toolchain check, remaining rule groups", async () => {
     ["7", { "package.json": PNPM_PACKAGE }, "lint script must pass"],
     [
       "8",
-      { "example.mjs": "// oxlint-disable\n" },
+      // Construct the invalid directive in the temporary tracked file only.
+      { "example.mjs": ["// oxlint", "disable\n"].join("-") },
       "disable directive without one rule and a reason",
     ],
     [
