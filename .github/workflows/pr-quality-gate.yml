@@ -166,9 +166,8 @@ jobs:
           MIX_ENV: test
           GH_TOKEN: ${{ github.token }}
 
-  # The Elixir and OTP matrix is a compatibility job outside the registry, and it runs its
-  # `mix validate` bare, not under the HIPPO wrapper: the wrapper turns the passing command into exit 1 on
-  # every pair. Each pair runs only `mix validate`, a mix alias that repeats the format, credo, compile, and
+  # The Elixir and OTP matrix is a compatibility job outside the registry. Each pair
+  # runs only `mix validate`, a mix alias that repeats the format, credo, compile, and
   # test commands and adds hex audit, unused-dependency, release-script, and package
   # build checks. The 1.20.4 and 29.1.2 pair matches .mise.toml.
   elixir:
@@ -210,17 +209,7 @@ jobs:
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
-      # Temporary bisection of mix validate: each line prints the exit status of one prefix of the alias.
-      - name: mix validate, bisected
-        run: |
-          set +e
-          mix test --cover --exclude integration > /tmp/e1.log 2>&1; echo "E1 test --cover alone exit $?"
-          mix test --exclude integration > /tmp/e2.log 2>&1; echo "E2 test without cover exit $?"
-          mix do compile --warnings-as-errors + test --cover --exclude integration > /tmp/e3.log 2>&1; echo "E3 compile-as-errors then test --cover exit $?"
-          mix do hex.audit + compile --warnings-as-errors + format --check-formatted + credo --strict + deps.unlock --check-unused + test --cover --exclude integration > /tmp/e4.log 2>&1; echo "E4 alias minus release and chain exit $?"
-          mix validate > /tmp/e5.log 2>&1; echo "E5 validate exit $?"
-          tail -3 /tmp/e1.log /tmp/e2.log /tmp/e4.log
-          exit 0
+      - run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix validate
 
   # The main surface, after a push to main. It runs every registry entry with a main
   # run-on, which repeats most pull-request entries on the merged tree and adds test-e2e.
