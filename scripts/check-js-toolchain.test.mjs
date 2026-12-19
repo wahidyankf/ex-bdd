@@ -208,3 +208,105 @@ await describe("js toolchain check, rule 13", async () => {
     assert.ok(!result.stderr.includes("rule 13"), result.stderr);
   });
 });
+
+/**
+ * Runs the check over a temporary tracked tree holding the given files. package.json defaults to an empty object.
+ * @param {Record<string, string>} files
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
+function runCheckFiles(files) {
+  const dir = mkdtempSync(path.join(tmpdir(), "js-toolchain-check-"));
+  scratchDirs.push(dir);
+  mkdirSync(path.join(dir, "scripts"));
+  copyFileSync(
+    checkScript,
+    path.join(dir, "scripts", "check-js-toolchain.mjs"),
+  );
+  for (const [name, text] of Object.entries({
+    "package.json": "{}\n",
+    ...files,
+  })) {
+    writeFileSync(path.join(dir, name), text, "utf8");
+  }
+  for (const args of [
+    ["init", "-q"],
+    ["add", "-A"],
+  ]) {
+    const git = spawnSync("git", args, {
+      cwd: dir,
+      encoding: "utf8",
+      env: isolatedEnv(),
+    });
+    assert.equal(git.status, 0, git.stderr);
+  }
+  return spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: isolatedEnv(),
+  });
+}
+
+const PNPM_PACKAGE = JSON.stringify({ packageManager: "pnpm@12.29.0" });
+const PNPM_LOCK = "lockfileVersion: '9.0'\n";
+const MISE_OK =
+  '[tools]\nerlang = "29.1.2"\nelixir = "1.20.4-otp-29"\nnode = "24.22.3"\npnpm = "12.29.0"\n';
+
+await describe("js toolchain check, rules 1, 2, and 6", async () => {
+  await test("a packageManager that is not an exact pnpm pin fails rule 1", () => {
+    const result = runCheckFiles({
+      "package.json": JSON.stringify({ packageManager: "pnpm@^12.29.0" }),
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      result.stderr.includes(
+        "rule 1: package.json packageManager must name one exact pnpm version",
+      ),
+      result.stderr,
+    );
+  });
+
+  await test("an npm lock file tracked beside pnpm-lock.yaml fails rule 2", () => {
+    const result = runCheckFiles({
+      "package.json": PNPM_PACKAGE,
+      "pnpm-lock.yaml": PNPM_LOCK,
+      "package-lock.json": "{}\n",
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      result.stderr.includes("rule 2: package-lock.json is tracked"),
+      result.stderr,
+    );
+  });
+
+  await test("a second mise config beside .mise.toml fails rule 6", () => {
+    const result = runCheckFiles({
+      "package.json": PNPM_PACKAGE,
+      "pnpm-lock.yaml": PNPM_LOCK,
+      ".mise.toml": MISE_OK,
+      "mise.toml": '[tools]\nerlang = "29.1.2"\n',
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      result.stderr.includes(
+        "rule 6: mise.toml duplicates .mise.toml; keep one mise config",
+      ),
+      result.stderr,
+    );
+  });
+
+  await test(".mise.toml without the erlang pin fails rule 6", () => {
+    const result = runCheckFiles({
+      "package.json": PNPM_PACKAGE,
+      "pnpm-lock.yaml": PNPM_LOCK,
+      ".mise.toml":
+        '[tools]\nelixir = "1.20.4-otp-29"\nnode = "24.22.3"\npnpm = "12.29.0"\n',
+    });
+    assert.notEqual(result.status, 0);
+    assert.ok(
+      result.stderr.includes(
+        "rule 6: .mise.toml must pin erlang and elixir (with its -otp- suffix) to exact versions",
+      ),
+      result.stderr,
+    );
+  });
+});
