@@ -44,7 +44,7 @@ The checker reports none of these properties. The entry and exit checks run thei
 | Property                            | Owned by                      | This catalog runs                       |
 | ----------------------------------- | ----------------------------- | --------------------------------------- |
 | Plan layout, documents, and labels  | the plan structural validator | none; the catalog holds no plans        |
-| Markdown formatting and line length | the formatter and linter      | `prettier --check`, `markdownlint-cli2` |
+| Markdown formatting and line length | the formatter and linter      | `oxfmt --check`, `markdownlint-cli2`    |
 | Internal links and anchors          | the link validator            | `rhino md internal-link validate`       |
 | Word budgets                        | the word-budget validator     | `rhino governance word-budget validate` |
 | Front matter                        | the metadata validator        | `rhino metadata validate`               |

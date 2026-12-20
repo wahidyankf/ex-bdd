@@ -46,10 +46,10 @@ test in `test/e2e/`. Dialyzer stays deferred, per the
 
 ## Tooling
 
-mise pins Elixir and OTP (`mise.toml`); `mix deps.get` installs the Hex dependencies. `mix precommit` runs format,
-credo, and tests before committing. Node carries repository tooling only — Prettier, markdownlint-cli2, and husky, as
-`devDependencies` of a private `package.json` — and is never part of the library or its Hex dependencies. `npm ci`
-installs it and the hooks.
+mise pins Elixir and OTP (`.mise.toml`); `mix deps.get` installs the Hex dependencies. `mix precommit` runs format,
+credo, and tests before committing. Node carries repository tooling only — oxlint, oxfmt, TypeScript, markdownlint-cli2,
+commitlint, and husky, as `devDependencies` of a private `package.json` — and is never part of the library or its Hex
+dependencies. mise pins Node.js and pnpm in `.mise.toml`; `pnpm install --frozen-lockfile` installs it and the hooks.
 
 ## Delivery
 

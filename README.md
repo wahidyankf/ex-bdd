@@ -150,7 +150,9 @@ records their status.
 
 `repo-config.yml` declares every gate. `./rhino gate list` prints where each one runs, and
 `./rhino gate run --surface <surface>` runs one surface. The surface codes below are `pc` pre-commit, `cm` commit-msg,
-`pp` pre-push, `pr` pull-request, and `main`.
+`pp` pre-push, `pr` pull-request, and `main`. The `js-lint` command is
+`pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware .`. The `js-toolchain-tests` command is
+`node --test scripts/check-js-toolchain.test.mjs`.
 
 | Gate id                   | Surface  | Command                                         | What it checks              |
 | ------------------------- | -------- | ----------------------------------------------- | --------------------------- |
@@ -160,7 +162,13 @@ records their status.
 | `public-safety`           | pr, main | `bash scripts/public-safety/check.sh`           | Leak screen of the tree     |
 | `public-safety-message`   | pr       | `bash scripts/public-safety/check.sh`           | Leak screen of message      |
 | `public-safety-range`     | pp, pr   | `bash scripts/public-safety/check.sh`           | Leak screen of commit range |
-| `markdown-format`         | pr, main | `npx --no-install prettier --check .`           | Prettier formatting         |
+| `format-check`            | pr, main | `pnpm exec oxfmt --check .`                     | oxfmt formatting            |
+| `js-lint`                 | pr, main | See command above                               | Typed lint                  |
+| `js-typecheck`            | pr, main | `pnpm exec tsc -p tsconfig.json`                | Type checks                 |
+| `js-toolchain-tests`      | pr, main | See command above                               | Toolchain tests             |
+| `format-staged-tests`     | pr, main | `bash scripts/format-staged.test.sh`            | Staged formatter tests      |
+| `js-audit`                | pr, main | `pnpm audit --audit-level=low`                  | Dependency audit            |
+| `js-toolchain`            | pr, main | `node scripts/check-js-toolchain.mjs`           | Toolchain policy            |
 | `markdown-line-length`    | pr, main | `bash scripts/check-markdown-line-length.sh`    | Markdown lines at most 120  |
 | `mix-format`              | pr, main | `mix format --check-formatted`                  | Elixir formatting           |
 | `mix-credo`               | pr, main | `mix credo --strict`                            | Credo strict lint           |
@@ -368,11 +376,11 @@ license.
 
 ### Working in a checkout
 
-Coding-agent adapters are generated on your machine and ignored by Git. The `npm ci` install step, the Git hooks, and
-several harnesses' session starts run `./rhino harness adapters generate --local`; run
-`./rhino harness adapters generate` yourself after cloning without `npm ci`, or when you see their warning. The first
-pull past the change that untracked them deletes the old copies, so generate again. A `git pull --rebase` with local
-commits runs no post-merge hook.
+Coding-agent adapters are generated on your machine and ignored by Git. The `pnpm install --frozen-lockfile` step, the
+Git hooks, and several harnesses' session starts run `./rhino harness adapters generate --local`; run
+`./rhino harness adapters generate` yourself after cloning without `pnpm install`, or when you see their warning. The
+first pull past the change that untracked them deletes the old copies, so generate again. A `git pull --rebase` with
+local commits runs no post-merge hook.
 
 Two ignored files customize one machine. Copy `repo-config.local.example.yml` to `repo-config.local.yml` to choose your
 own models, or `agent-context.local.example.yml` to `agent-context.local.yml` to say where your other projects and

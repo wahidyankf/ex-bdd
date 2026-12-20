@@ -41,7 +41,7 @@ with no deterministic check: only the delivering actor can prove which artifacts
 
    A task here can create, all ignored, with rebuild commands: `worktrees/<task>` and its branch; `deps/`
    (`mix deps.get`); `_build/` (`mix compile`); `doc/` (`mix docs`); `cover/` (`mix test --cover`); `erl_crash.dump`;
-   `ex_bdd-*.tar` (`mix hex.build`); `node_modules/` (`npm ci`); scratch under `local-tmp/`.
+   `ex_bdd-*.tar` (`mix hex.build`); `node_modules/` (`pnpm install --frozen-lockfile`); scratch under `local-tmp/`.
 
 2. **Classify each one:**
 

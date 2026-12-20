@@ -18,8 +18,9 @@ for file in "$@"; do
 		# guarded call, so the Elixir formatter never runs outside one.
 		./hippo run --class ephemeral --resource-tier light --disk-path . -- mix format "$file"
 		;;
-	*.md | *.json | *.yml | *.yaml)
-		prettier --write "$file"
+	*.md | *.json | *.jsonc | *.yml | *.yaml | *.js | *.mjs | *.cjs | *.ts)
+		# A path that .oxfmtrc.json ignores is skipped without failing the commit; a real formatter error still fails.
+		oxfmt --no-error-on-unmatched-pattern --write "$file"
 		;;
 	*) ;;
 	esac

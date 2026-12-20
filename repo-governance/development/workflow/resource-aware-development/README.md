@@ -13,7 +13,7 @@ Modules of [Resource-Aware Development](../resource-aware-development.md), each 
 
 - [External Nx Cache Eviction](001-external-nx-cache-eviction.md) — Records the bounded consequences of separately
   approved external eviction of a local Nx task cache.
-- [Unadmitted Tool Runs](002-unadmitted-tool-runs.md) — Fixes which spellings of `prettier` and `markdownlint-cli2` run
+- [Unadmitted Tool Runs](002-unadmitted-tool-runs.md) — Fixes which spellings of `oxfmt` and `markdownlint-cli2` run
   without admission, and why every other spelling stays guarded.
 - [Resource Tiers](003-resource-tiers.md) — Defines the HIPPO resource tiers as reservations: three required tiers and
   one optional last-resort tier, the two failure modes of a wrong tier, and the queue rule that follows from them.

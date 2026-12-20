@@ -4,7 +4,7 @@
 
 1. Update the version in `mix.exs` and the release notes in `CHANGELOG.md`.
 2. Commit the changes, merge to `main`, and wait for CI to pass on that commit.
-3. Use the toolchain in `mise.toml`, install dependencies with `mix deps.get`, and authenticate with Hex. Hex sessions
+3. Use the toolchain in `.mise.toml`, install dependencies with `mix deps.get`, and authenticate with Hex. Hex sessions
    expire: check with `mix hex.user whoami` and run `mix hex.user auth` if it fails, so publishing doesn't stop after a
    full validation run. The checkout must have an `origin` remote.
 4. Run the preflight from a clean, up-to-date `main` checkout. If your usual checkout has work in progress,

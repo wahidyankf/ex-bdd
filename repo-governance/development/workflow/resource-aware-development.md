@@ -16,9 +16,9 @@ This standard implements [Explicit Over Implicit](../../principles/explicit-over
 
 ## One Outer Guard
 
-- Every local build, test, check, generator, service, or dependency install uses exactly one outer guard, except
-  `prettier` and `markdownlint-cli2` runs in any mode over any files: bounded and restartable, they need no admission;
-  all other compute stays guarded. See [allowed spellings](resource-aware-development/002-unadmitted-tool-runs.md).
+- Every local build, test, check, generator, service, or dependency install uses exactly one outer guard, except `oxfmt`
+  and `markdownlint-cli2` runs in any mode over any files: bounded and restartable, they need no admission; all other
+  compute stays guarded. See [allowed spellings](resource-aware-development/002-unadmitted-tool-runs.md).
 - Pin and verify its release checksum—keep implementation, specifications, and releases upstream.
 - Never bypass the guard in a repository that uses it.
 - Never nest guards. Invoke an already-guarded script directly; otherwise its parent may hold the capacity it awaits.
