@@ -151,7 +151,8 @@ records their status.
 `repo-config.yml` declares every gate. `./rhino gate list` prints where each one runs, and
 `./rhino gate run --surface <surface>` runs one surface. The surface codes below are `pc` pre-commit, `cm` commit-msg,
 `pp` pre-push, `pr` pull-request, and `main`. The `js-lint` command is
-`pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware .`.
+`pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware .`. The `js-toolchain-tests` command is
+`node --test scripts/check-js-toolchain.test.mjs`.
 
 | Gate id                   | Surface  | Command                                         | What it checks              |
 | ------------------------- | -------- | ----------------------------------------------- | --------------------------- |
@@ -162,9 +163,9 @@ records their status.
 | `public-safety-message`   | pr       | `bash scripts/public-safety/check.sh`           | Leak screen of message      |
 | `public-safety-range`     | pp, pr   | `bash scripts/public-safety/check.sh`           | Leak screen of commit range |
 | `format-check`            | pr, main | `pnpm exec oxfmt --check .`                     | oxfmt formatting            |
-| `js-lint`                 | pr, main | See command below                               | Typed lint                  |
+| `js-lint`                 | pr, main | See command above                               | Typed lint                  |
 | `js-typecheck`            | pr, main | `pnpm exec tsc -p tsconfig.json`                | Type checks                 |
-| `js-toolchain-tests`      | pr, main | See command below                               | Toolchain tests             |
+| `js-toolchain-tests`      | pr, main | See command above                               | Toolchain tests             |
 | `format-staged-tests`     | pr, main | `bash scripts/format-staged.test.sh`            | Staged formatter tests      |
 | `js-audit`                | pr, main | `pnpm audit --audit-level=moderate`             | Dependency audit            |
 | `js-toolchain`            | pr, main | `node scripts/check-js-toolchain.mjs`           | Toolchain policy            |
