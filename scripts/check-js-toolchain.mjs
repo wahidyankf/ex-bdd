@@ -20,7 +20,7 @@ const DIRECTIVE = /(?:oxlint|eslint)-disable/u;
 const DIRECTIVE_FORM =
   /(?:oxlint|eslint)-disable-(?:next-)?line\s+[^\s,]+\s+--\s+\S/u;
 // A class heading is a comment line that opens with one of the six classes, and nothing else.
-const CLASS_HEADING = /^\s*\/\/\s*\((?<letter>[a-f])\)\s/u;
+const CLASS_HEADING = /^\s*\/\/\s*\((?<letter>[a-e])\)\s/u;
 // Any comment line that opens with a parenthesised label, including one that names no class.
 const LABEL_HEADING = /^\s*\/\/\s*\([^)]*\)/u;
 const COMMENT = /^\s*\/\//u;
@@ -545,7 +545,7 @@ function checkOxlintConfig(files) {
     if (label !== null && !CLASS_HEADING.test(line)) {
       fail(
         "13",
-        `.oxlintrc.json:${index + 1} opens a heading that is not one of the classes (a) to (f)`,
+        `.oxlintrc.json:${index + 1} opens a heading that is not one of the classes (a) to (e)`,
       );
     }
     if ([...line.matchAll(OFF_RULE)].length === 0) {

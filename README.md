@@ -167,7 +167,7 @@ records their status.
 | `js-typecheck`            | pr, main | `pnpm exec tsc -p tsconfig.json`                | Type checks                 |
 | `js-toolchain-tests`      | pr, main | See command above                               | Toolchain tests             |
 | `format-staged-tests`     | pr, main | `bash scripts/format-staged.test.sh`            | Staged formatter tests      |
-| `js-audit`                | pr, main | `pnpm audit --audit-level=moderate`             | Dependency audit            |
+| `js-audit`                | pr, main | `pnpm audit --audit-level=low`                  | Dependency audit            |
 | `js-toolchain`            | pr, main | `node scripts/check-js-toolchain.mjs`           | Toolchain policy            |
 | `markdown-line-length`    | pr, main | `bash scripts/check-markdown-line-length.sh`    | Markdown lines at most 120  |
 | `mix-format`              | pr, main | `mix format --check-formatted`                  | Elixir formatting           |

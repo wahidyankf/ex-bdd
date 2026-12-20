@@ -208,6 +208,15 @@ const OVERRIDE_WITH_REASON = `{
 `;
 
 await describe("js toolchain check, rule 13", async () => {
+  await test("class headings admit a through e and reject f", () => {
+    for (const letter of ["a", "e", "f"]) {
+      const result = runCheck(`{\n  // (${letter}) Example class.\n}\n`);
+      const rejected = result.stderr.includes(
+        "opens a heading that is not one of the classes",
+      );
+      assert.equal(rejected, letter === "f", result.stderr);
+    }
+  });
   await test("an options object without a reason fails the check", () => {
     const result = runCheck(WITHOUT_REASON);
     assert.notEqual(result.status, 0, result.stderr);
