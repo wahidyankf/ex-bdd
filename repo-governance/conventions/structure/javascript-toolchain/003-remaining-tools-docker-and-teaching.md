@@ -13,8 +13,8 @@ when_to_use: >-
 
 Reason: each property keeps one owner, so no two tools disagree about it.
 
-The remaining tools are `markdownlint-cli2` for Markdown rules (not formatting), `tsc --noEmit` for type checks,
-`shellcheck` for shell, `ruff` and `pyright` for Python, and the Go and Lua tools in the gate inventory.
+The remaining tools include `markdownlint-cli2` for Markdown rules and `tsc` for type checks. The gate registry lists
+the checks that run on each surface.
 
 Followed when: each remaining tool checks only its own property.
 
