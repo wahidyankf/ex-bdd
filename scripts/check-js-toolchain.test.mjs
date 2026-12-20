@@ -3,13 +3,15 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { devNull, tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
 
@@ -25,51 +27,85 @@ after(() => {
 });
 
 /**
- * A git environment without the GIT_* variables a hook exports, so the temporary repository is its own.
+ * Inherit the ordinary process environment and bind Git to the isolated fixture only.
+ * @param {string} dir
+ * @param {NodeJS.ProcessEnv} inheritedEnv
  * @returns {Record<string, string>}
  */
-function isolatedEnv() {
+function isolatedEnv(dir, inheritedEnv) {
   /** @type {Record<string, string>} */
   const env = {};
-  for (const [key, value] of Object.entries(process.env)) {
+  for (const [key, value] of Object.entries(inheritedEnv)) {
     if (value !== undefined && !key.startsWith("GIT_")) {
       env[key] = value;
     }
   }
-  return env;
+  return {
+    ...env,
+    GIT_CEILING_DIRECTORIES: dir,
+    GIT_CONFIG_GLOBAL: devNull,
+    GIT_CONFIG_NOSYSTEM: "1",
+    GIT_CONFIG_SYSTEM: devNull,
+    GIT_DIR: path.join(dir, ".git"),
+  };
 }
 
 /**
- * Runs the check over a temporary tracked tree whose only interesting file is .oxlintrc.json.
- * @param {string} oxlintrc
+ * @param {string} dir
+ * @param {Record<string, string>} env
+ * @param {string[]} args
+ * @returns {string}
+ */
+function runGit(dir, env, args) {
+  const git = spawnSync("git", args, { cwd: dir, encoding: "utf8", env });
+  assert.equal(git.status, 0, git.stderr);
+  return git.stdout;
+}
+
+/**
+ * Runs the check over a temporary tracked tree holding the given files. package.json defaults to an empty object.
+ * @param {Record<string, string>} files
+ * @param {NodeJS.ProcessEnv} inheritedEnv
  * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
-function runCheck(oxlintrc) {
-  const dir = mkdtempSync(path.join(tmpdir(), "js-toolchain-check-"));
+function runCheckFiles(files, inheritedEnv = process.env) {
+  const dir = realpathSync(
+    mkdtempSync(path.join(tmpdir(), "js-toolchain-check-")),
+  );
   scratchDirs.push(dir);
   mkdirSync(path.join(dir, "scripts"));
   copyFileSync(
     checkScript,
     path.join(dir, "scripts", "check-js-toolchain.mjs"),
   );
-  writeFileSync(path.join(dir, ".oxlintrc.json"), oxlintrc, "utf8");
-  writeFileSync(path.join(dir, "package.json"), "{}\n", "utf8");
-  for (const args of [
-    ["init", "-q"],
-    ["add", "-A"],
-  ]) {
-    const git = spawnSync("git", args, {
-      cwd: dir,
-      encoding: "utf8",
-      env: isolatedEnv(),
-    });
-    assert.equal(git.status, 0, git.stderr);
+  for (const [name, text] of Object.entries({
+    "package.json": "{}\n",
+    ...files,
+  })) {
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), text, "utf8");
   }
+  const env = isolatedEnv(dir, inheritedEnv);
+  // An uninitialized fixture has no top-level to verify yet; initialize only the named directory without templates.
+  runGit(dir, env, ["init", "-q", "--template=", dir]);
+  const topLevel = runGit(dir, env, ["rev-parse", "--show-toplevel"]);
+  assert.equal(realpathSync(topLevel.trim()), dir, "fixture Git root mismatch");
+  runGit(dir, env, ["add", "-A"]);
   return spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
     cwd: dir,
     encoding: "utf8",
-    env: isolatedEnv(),
+    env,
   });
+}
+
+/**
+ * Runs the check over a temporary tracked tree whose only interesting file is .oxlintrc.json.
+ * @param {string} oxlintrc
+ * @param {NodeJS.ProcessEnv} inheritedEnv
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
+function runCheck(oxlintrc, inheritedEnv = process.env) {
+  return runCheckFiles({ ".oxlintrc.json": oxlintrc }, inheritedEnv);
 }
 
 /**
@@ -210,43 +246,26 @@ await describe("js toolchain check, rule 13", async () => {
   });
 });
 
-/**
- * Runs the check over a temporary tracked tree holding the given files. package.json defaults to an empty object.
- * @param {Record<string, string>} files
- * @returns {import("node:child_process").SpawnSyncReturns<string>}
- */
-function runCheckFiles(files) {
-  const dir = mkdtempSync(path.join(tmpdir(), "js-toolchain-check-"));
-  scratchDirs.push(dir);
-  mkdirSync(path.join(dir, "scripts"));
-  copyFileSync(
-    checkScript,
-    path.join(dir, "scripts", "check-js-toolchain.mjs"),
+await test("fixture Git writes never invoke an inherited global clean filter", () => {
+  const home = mkdtempSync(path.join(tmpdir(), "js-toolchain-home-"));
+  scratchDirs.push(home);
+  writeFileSync(path.join(home, ".gitattributes"), "*.json filter=fixture\n");
+  writeFileSync(
+    path.join(home, ".gitconfig"),
+    String.raw`[core]
+  attributesFile = ~/.gitattributes
+[filter "fixture"]
+  clean = touch \"$HOME/filter-ran\"; cat
+`,
   );
-  for (const [name, text] of Object.entries({
-    "package.json": "{}\n",
-    ...files,
-  })) {
-    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
-    writeFileSync(path.join(dir, name), text, "utf8");
-  }
-  for (const args of [
-    ["init", "-q"],
-    ["add", "-A"],
-  ]) {
-    const git = spawnSync("git", args, {
-      cwd: dir,
-      encoding: "utf8",
-      env: isolatedEnv(),
-    });
-    assert.equal(git.status, 0, git.stderr);
-  }
-  return spawnSync(process.execPath, ["scripts/check-js-toolchain.mjs"], {
-    cwd: dir,
-    encoding: "utf8",
-    env: isolatedEnv(),
+  const result = runCheck(WITHOUT_REASON, {
+    HOME: home,
+    PATH: process.env.PATH,
+    XDG_CONFIG_HOME: home,
   });
-}
+  assert.ok(result.stderr.includes(missingReasonFinding(WITHOUT_REASON)));
+  assert.equal(existsSync(path.join(home, "filter-ran")), false);
+});
 
 const PNPM_PACKAGE = JSON.stringify({ packageManager: "pnpm@12.29.0" });
 const PNPM_LOCK = "lockfileVersion: '9.0'\n";
