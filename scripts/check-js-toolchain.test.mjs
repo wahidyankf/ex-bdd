@@ -447,12 +447,16 @@ function workflowItems(workflow) {
   });
 }
 
+/** Names the mise action outside a comment: each such step is a managed setup, whatever its install_args. */
+const MISE_ACTION = /^(?!\s*#).*jdx\/mise-action/u;
+
 const RETIREMENT_RUN =
   'run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"';
 
 /**
- * Finds each managed Node setup (a step whose mise install_args name node) that the workflow does not follow with the
- * retirement step and then the frozen pnpm install, or whose retirement step an if: or continue-on-error: key can skip.
+ * Finds each managed Node setup (a step that uses jdx/mise-action, whatever its install_args) that the workflow does
+ * not follow with the retirement step and then the frozen pnpm install, or whose retirement step an if: or
+ * continue-on-error: key can skip.
  * @param {string} workflow
  * @returns {{ setups: number, problems: string[] }}
  */
@@ -462,11 +466,7 @@ function nodeSetupProblems(workflow) {
   const problems = [];
   let setups = 0;
   for (const [k, item] of items.entries()) {
-    if (
-      !item.block.some((text) =>
-        /^\s*(?:- )?install_args:.*\bnode\b/u.test(text),
-      )
-    ) {
+    if (!item.block.some((text) => MISE_ACTION.test(text))) {
       continue;
     }
     setups += 1;
