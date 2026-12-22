@@ -417,3 +417,16 @@ await test("mise actions install only Node and pnpm", () => {
   const expectedJobCount = 4;
   assert.equal(actions.length, expectedJobCount);
 });
+
+await test("each managed Node setup retires the bundled package manager before project tooling", () => {
+  const workflow = readFileSync(
+    path.join(repoRoot, ".github/workflows/pr-quality-gate.yml"),
+    "utf8",
+  );
+  const setups =
+    workflow.match(
+      /install_args: node pnpm\n\n\s+- name: Retire bundled npm and npx\n\s+run: python3 -I -B scripts\/retire-ci-node-npm\.py "\$\(command -v mise\)"\n\n\s+- run: .*pnpm install --frozen-lockfile/gu,
+    ) ?? [];
+  const expectedJobCount = 4;
+  assert.equal(setups.length, expectedJobCount);
+});
