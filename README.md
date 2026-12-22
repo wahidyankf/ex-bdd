@@ -166,6 +166,7 @@ records their status.
 | `js-lint`                 | pr, main | See command above                               | Typed lint                  |
 | `js-typecheck`            | pr, main | `pnpm exec tsc -p tsconfig.json`                | Type checks                 |
 | `js-toolchain-tests`      | pr, main | See command above                               | Toolchain tests             |
+| `ci-node-npm-tests`       | pr       | `python3 -I -B scripts/test-ci-node-npm.py`     | npm retirement tests        |
 | `format-staged-tests`     | pr, main | `bash scripts/format-staged.test.sh`            | Staged formatter tests      |
 | `js-audit`                | pr, main | `pnpm audit --audit-level=low`                  | Dependency audit            |
 | `js-toolchain`            | pr, main | `node scripts/check-js-toolchain.mjs`           | Toolchain policy            |
