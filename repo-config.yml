@@ -939,6 +939,17 @@ gates:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
+    - id: ci-node-npm-tests
+      type: check
+      command:
+        executable: sh
+        args:
+          - literal: -c
+          - literal: umask 022; exec python3 -I -B scripts/test-ci-node-npm.py
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
     - id: format-staged-tests
       type: check
       command:

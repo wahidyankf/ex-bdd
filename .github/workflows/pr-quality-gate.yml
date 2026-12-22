@@ -48,6 +48,9 @@ jobs:
           version: 2026.12.6
           install_args: node pnpm
 
+      - name: Retire bundled npm and npx
+        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       # Proves the pinned RHINO release resolves and verifies on an empty cache.
@@ -67,7 +70,7 @@ jobs:
           ./hippo run --class ephemeral --resource-tier light --disk-path . -- \
             ./rhino gate run --surface pull-request \
             --entry format-check --entry markdown-line-length \
-            --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests --entry format-staged-tests \
+            --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests --entry ci-node-npm-tests --entry format-staged-tests \
             --entry word-budget --entry internal-links --entry mermaid \
             --entry md-naming --entry directory-map --entry quality-gates \
             --entry artifact-metadata --entry harness-adapters \
@@ -94,6 +97,9 @@ jobs:
         with:
           version: 2026.12.6
           install_args: node pnpm
+
+      - name: Retire bundled npm and npx
+        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
@@ -127,6 +133,9 @@ jobs:
         with:
           version: 2026.12.6
           install_args: node pnpm
+
+      - name: Retire bundled npm and npx
+        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
@@ -231,6 +240,9 @@ jobs:
         with:
           version: 2026.12.6
           install_args: node pnpm
+
+      - name: Retire bundled npm and npx
+        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 

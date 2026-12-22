@@ -417,3 +417,101 @@ await test("mise actions install only Node and pnpm", () => {
   const expectedJobCount = 4;
   assert.equal(actions.length, expectedJobCount);
 });
+
+/**
+ * Splits a workflow into its step items. An item starts at a `- key:` line and runs to the next item, so each block is
+ * one step in document order.
+ * @param {string} workflow
+ * @returns {{ line: number, indent: number, block: string[] }[]}
+ */
+function workflowItems(workflow) {
+  const lines = workflow.split("\n");
+  /** @type {{ line: number, indent: number }[]} */
+  const starts = [];
+  for (const [index, text] of lines.entries()) {
+    if (/^ *- [A-Za-z][\w-]*:/u.test(text)) {
+      starts.push({
+        indent: text.length - text.trimStart().length,
+        line: index + 1,
+      });
+    }
+  }
+  return starts.map((start, k) => {
+    const next = starts[k + 1];
+    const end = next === undefined ? lines.length : next.line - 1;
+    return {
+      block: lines.slice(start.line - 1, end),
+      indent: start.indent,
+      line: start.line,
+    };
+  });
+}
+
+/** Names the mise action outside a comment: each such step is a managed setup, whatever its install_args. */
+const MISE_ACTION = /^(?!\s*#).*jdx\/mise-action/u;
+
+const RETIREMENT_RUN =
+  'run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"';
+
+/**
+ * Finds each managed Node setup (a step that uses jdx/mise-action, whatever its install_args) that the workflow does
+ * not follow with the retirement step and then the frozen pnpm install, or whose retirement step an if: or
+ * continue-on-error: key can skip.
+ * @param {string} workflow
+ * @returns {{ setups: number, problems: string[] }}
+ */
+function nodeSetupProblems(workflow) {
+  const items = workflowItems(workflow);
+  /** @type {string[]} */
+  const problems = [];
+  let setups = 0;
+  for (const [k, item] of items.entries()) {
+    if (!item.block.some((text) => MISE_ACTION.test(text))) {
+      continue;
+    }
+    setups += 1;
+    const [retirement, install] = items.slice(k + 1);
+    if (
+      retirement === undefined ||
+      retirement.indent !== item.indent ||
+      !retirement.block.some((text) => text.trim() === RETIREMENT_RUN)
+    ) {
+      problems.push(
+        `line ${item.line}: the Node setup is not followed by the npm and npx retirement step`,
+      );
+    } else if (
+      retirement.block.some((text) =>
+        /^\s*(?:- )?(?:if|continue-on-error):/u.test(text),
+      )
+    ) {
+      problems.push(
+        `line ${retirement.line}: the retirement step has an if: or continue-on-error: key`,
+      );
+    }
+    if (
+      install === undefined ||
+      install.indent !== item.indent ||
+      !install.block.some((text) =>
+        /^\s*(?:- )?run: .*pnpm install --frozen-lockfile/u.test(text),
+      )
+    ) {
+      problems.push(
+        `line ${item.line}: the Node setup is not followed by the frozen pnpm install`,
+      );
+    }
+  }
+  return { problems, setups };
+}
+
+await test("each managed Node setup retires the bundled package manager before project tooling", () => {
+  const workflow = readFileSync(
+    path.join(repoRoot, ".github/workflows/pr-quality-gate.yml"),
+    "utf8",
+  );
+  const { setups, problems } = nodeSetupProblems(workflow);
+  assert.ok(
+    setups > 0,
+    "the workflow holds no managed Node setup, so the check would pass vacuously",
+  );
+  assert.deepEqual(problems, []);
+});
