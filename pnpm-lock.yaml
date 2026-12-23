@@ -204,6 +204,9 @@ importers:
       husky:
         specifier: ^9.0.0
         version: 9.1.7
+      js-yaml:
+        specifier: 5.4.1
+        version: 5.4.1
       markdownlint-cli2:
         specifier: ^0.23.3
         version: 0.23.3
