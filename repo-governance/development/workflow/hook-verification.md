@@ -70,6 +70,11 @@ kind can be approved in advance. Read the output of every push. A reported rule 
 which rule was bypassed, record in the plan or task log why its check did not run or pass, and never count the push's
 success as evidence that the bypassed check would pass.
 
+Bypassing a code-owner approval rule to merge the owner's own pull request is expected, not a finding or an incident,
+when the rule requires one code-owner approval, the repository owner is its only bypass actor, and an agent merges under
+the owner's identity and authorization. Everything else keeps its current handling, including a bypassed required status
+check, a direct push to `main`, a force push, a hook skip, and a bypass on a pull request from another account.
+
 ## Deliberately Failing Fixtures
 
 A commit built to fail, so a test can show a gate refusing it, still needs the bypass permission. It lives on a
