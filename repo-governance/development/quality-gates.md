@@ -65,7 +65,7 @@ Module status, as [Conformance Record](quality/checks/test-and-gate-contract/007
 | C19  | adopted        | the `README.md` Gates table lists every registry entry                                       |
 | C20  | adopted        | worktree, pull request, squash merge, and cleanup (`AGENTS.md`)                              |
 | C21  | adopted        | EX9100 bans clock, file, network, env, process, sleep, `:rand` calls written in unit files   |
-| C22  | adopted        | `quality-gate` required, strict; no force push or deletion; linear history; no bypass actors |
+| C22  | adopted        | `quality-gate` required, strict; no force push or deletion; linear history; no `main` bypass |
 | C23  | adopted        | the `mermaid` validator runs on the pull request and `main`                                  |
 | C24  | adopted        | one product project; no practice code is declared                                            |
 
@@ -75,3 +75,10 @@ The `main` ruleset (GitHub id 26107648) was read back on 2026-11-27. It is activ
 (`refs/heads/main`), and has no bypass actors. Its rules: deletion and force pushes blocked; linear history; a
 pull-request rule (0 approvals, stale reviews dismissed, review threads resolved, merge, squash, rebase); and a required
 `quality-gate` check (strict policy). It was applied after the owner confirmed it. C22 holds.
+
+A second ruleset, `code-owner-review`, was read back on 2026-12-25. It is active on the default branch, requires one
+approval from a code owner, dismisses stale approvals on new pushes, and blocks force pushes. It exempts only the code
+owner's account, so the owner's own pull requests need no approval. The exemption follows the merging account, not the
+pull-request author: agents act through the owner's account, so GitHub cannot stop an agent from merging someone else's
+pull request, and an approval posted under the owner's account satisfies the gate. It was applied at the owner's
+request.
