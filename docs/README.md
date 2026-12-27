@@ -32,7 +32,7 @@ Each guide below covers one job:
 The [README](../README.md) is the short front door, and [CHANGELOG.md](../CHANGELOG.md) records what each version holds.
 Contribution rules and the gates live in [AGENTS.md](../AGENTS.md); they govern changing the repository, not using it.
 
-ex-bdd is one of the eight **`ose-projects`** repositories — the repositories
+ex-bdd is one of the seven **`ose-projects`** repositories — the repositories
 [Open Sharia Enterprise](https://github.com/wahidyankf/ose-public) is built and maintained in. Each entry gives the
 repository's role, then how it relates to ex-bdd:
 
@@ -46,15 +46,16 @@ repository's role, then how it relates to ex-bdd:
   release.
 - [`ose-rules`](https://github.com/wahidyankf/ose-rules) — the reference catalog of governance, planning, agent, and
   skill artifacts. Knowledge sharing: ex-bdd adopts its artifacts by explicit one-off copy and owns each copy.
-- [`beaver-nest`](https://github.com/wahidyankf/beaver-nest) — an independent family product. History: ex-bdd's first
-  release ported BeaverNest's test APIs.
 - [`ose-private`](https://github.com/wahidyankf/ose-private) (Private) — authorized operations. None: named only because
   it is a member. Its name and link are public by the maintainer's 2026-10-07 decision; its contents stay private, and
   the link resolves only for authorized maintainers.
 - [`py-typekit`](https://github.com/wahidyankf/py-typekit) — typed functional primitives for Python. None: named only
   because it is a member.
 
+History, outside the group: ex-bdd's first release ported the test APIs of
+[`beaver-nest`](https://github.com/wahidyankf/beaver-nest), an independent family product.
+
 **That label is navigation, not coupling.** `ose-projects` is a routing label only — not an organization, a parent
-repository, a parity group, or a shared release. The eight are developed, versioned, gated, and released independently.
-Membership obliges each member only to name the others, so a reader who finds one can find the other seven, and nothing
+repository, a parity group, or a shared release. The seven are developed, versioned, gated, and released independently.
+Membership obliges each member only to name the others, so a reader who finds one can find the other six, and nothing
 more. ex-bdd is usable entirely on its own.
