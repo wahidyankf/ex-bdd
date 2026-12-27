@@ -1,7 +1,7 @@
 # ex-bdd
 
 ex-bdd is an Elixir behaviour-driven development testing framework that runs Gherkin and Markdown feature files as
-ExUnit tests and emits the Cucumber Messages stream. See [README.md](README.md). It is one of eight `ose-projects`
+ExUnit tests and emits the Cucumber Messages stream. See [README.md](README.md). It is one of seven `ose-projects`
 repositories, a navigation label only; see [related repositories](docs/README.md#project-context).
 
 For English writing, including replies, use clear, simple, and natural English that is easy for non-native speakers to

@@ -361,9 +361,9 @@ For comprehensive documentation and guides, please visit [HexDocs](https://hexdo
 
 ## Related repositories
 
-ExBdd for Elixir is one of eight **`ose-projects`** repositories, with `hippo`, `ose-public`, `rhino`, `beaver-nest`,
-`ose-rules`, `py-typekit`, and [`ose-private`](https://github.com/wahidyankf/ose-private) (Private), and remains usable
-on its own. The label is navigation only, not product coupling: each is versioned and released on its own. See
+ExBdd for Elixir is one of seven **`ose-projects`** repositories, with `hippo`, `ose-public`, `rhino`, `ose-rules`,
+`py-typekit`, and [`ose-private`](https://github.com/wahidyankf/ose-private) (Private), and remains usable on its own.
+The label is navigation only, not product coupling: each is versioned and released on its own. See
 [project context](docs/README.md#project-context) for each one's link and relationship.
 
 ## License
