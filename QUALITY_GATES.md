@@ -72,7 +72,7 @@ leaves open are recorded here.
   Messages payloads enter through the Gherkin parser and the Messages recorder, and nothing downstream re-parses raw
   text.
 - **Expected failures.** Step definitions return tagged tuples: `{:error, reason}`, `:pending`, or `:skipped`, as
-  [Step Definitions](step-definitions.md) documents. Runtime failures are raised as `ExBdd.StepError`,
+  [Step Definitions](docs/step-definitions.md) documents. Runtime failures are raised as `ExBdd.StepError`,
   `ExBdd.PendingStepError`, or `ExBdd.AmbiguousStepError`.
 - **Success typing.** Dialyzer is deferred. Twenty-one library files declare `@spec`, but no Dialyzer runner is wired,
   so the specs are contracts awaiting evidence, not evidence.

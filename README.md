@@ -143,8 +143,7 @@ mix precommit
 The standard target names of the test and gate contract are `test:quick`, `test:integration`, `test:e2e`, and
 `test:behaviour:coverage`. This repository defines all four. `test:integration` (the `test/integration` layer, which
 `mix test` excludes) runs on the pull request and `main` through `mix-test-integration`. `test:e2e` is the
-consumer-project test in `test/e2e/`, run on `main` through `test-e2e`. [Quality Gates](docs/quality-gates.md) records
-their status.
+consumer-project test in `test/e2e/`, run on `main` through `test-e2e`. `QUALITY_GATES.md` records their status.
 
 ## Gates
 
