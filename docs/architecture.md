@@ -209,7 +209,7 @@ end
 The data flow runs from feature and step files through discovery and compilation to ExUnit results.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accTitle: Data Flow
     accDescr: Flowchart with 10 nodes and 9 connections from feature and step files to ExUnit results.
     FeatureFile["Feature File"] --> Parser["Parser"] --> AST["AST"]

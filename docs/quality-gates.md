@@ -1,14 +1,8 @@
----
-description: >-
-   Records how this repository meets the test and gate contract: its surfaces, targets, and each rule's status.
-when_to_use: >-
-   Use when changing a gate or a target, or checking which contract rule is open and why.
----
-
 # Quality Gates
 
-The gates follow the [Test and Gate Contract](quality/checks/test-and-gate-contract.md). `repo-config.yml` declares
-every gate. Hooks and workflows call `./rhino gate run --surface <surface>` inside one `./hippo run` boundary.
+The gates follow the [Test and Gate Contract][contract], whose modules define the rules C1 to C24 below.
+`repo-config.yml` declares every gate. Hooks and workflows call `./rhino gate run --surface <surface>` inside one
+`./hippo run` boundary.
 
 ## Surfaces
 
@@ -31,7 +25,7 @@ project.
 
 ## The Test and Gate Contract
 
-Module status, as [Conformance Record](quality/checks/test-and-gate-contract/007-conformance-record.md) requires:
+Module status, as Conformance Record requires:
 
 - **001 Registry and Dispatch: adapted, open.** C1 holds. C2 to C5 are open.
 - **002 Surface Placement: adapted, open.** C6, C8, and C10 are open. C9 is not applicable: delivery runs through remote
@@ -69,6 +63,30 @@ Module status, as [Conformance Record](quality/checks/test-and-gate-contract/007
 | C23  | adopted        | the `mermaid` validator runs on the pull request and `main`                                  |
 | C24  | adopted        | one product project; no practice code is declared                                            |
 
+## Stack Decisions
+
+The Elixir stack pack is adopted for the `ex_bdd` library, the only project in this repository. The decisions the pack
+leaves open are recorded here.
+
+- **Boundary validation.** Input is parsed once, at its entry point, into structs. Feature files, CCK fixtures, and
+  Messages payloads enter through the Gherkin parser and the Messages recorder, and nothing downstream re-parses raw
+  text.
+- **Expected failures.** Step definitions return tagged tuples: `{:error, reason}`, `:pending`, or `:skipped`, as
+  [Step Definitions](step-definitions.md) documents. Runtime failures are raised as `ExBdd.StepError`,
+  `ExBdd.PendingStepError`, or `ExBdd.AmbiguousStepError`.
+- **Success typing.** Dialyzer is deferred. Twenty-one library files declare `@spec`, but no Dialyzer runner is wired,
+  so the specs are contracts awaiting evidence, not evidence.
+- **Coverage floor.** `mix test --cover` enforces a 99% unit floor, with the threshold in `mix.exs`. The only exclusion
+  is test support: the modules that `test_coverage.ignore_modules` lists in `mix.exs`, all under `test/support/`. No
+  `lib/` module is excluded. The `mix-test` gate checks the floor on the pull request and `main`.
+- **Load gate.** `mix-test` runs plain `mix test`, without `--warnings-as-errors`. The suite intentionally emits a
+  zero-scenario warning, which `test/ex_bdd/compiler_test.exs` asserts, so the stricter form cannot pass by design.
+- **Behaviour layer.** `test/ex_bdd/behavior/` and the pinned Cucumber Compatibility Kit corpus sit above the unit suite
+  and run under `mix test`.
+- **Toolchain pins.** `.mise.toml` pins Erlang 29.1.2, Elixir 1.20.4-otp-29, Node 24.24.0, and pnpm 12.29.0. `mix.exs`
+  declares the `~> 1.18` Elixir floor. The pull-request workflow tests Elixir 1.18.0 on OTP 26, 1.19 on OTP 28, and
+  1.20.4 on OTP 28 and 29.1.2; the 1.20.4 and 29.1.2 pair matches `.mise.toml`.
+
 ## Ruleset
 
 The `main` ruleset (GitHub id 26107648) was read back on 2026-11-27. It is active, targets the default branch
@@ -82,3 +100,6 @@ owner's account, so the owner's own pull requests need no approval. The exemptio
 pull-request author: agents act through the owner's account, so GitHub cannot stop an agent from merging someone else's
 pull request, and an approval posted under the owner's account satisfies the gate. It was applied at the owner's
 request.
+
+[contract]:
+  https://github.com/wahidyankf/ose-rules/blob/71d5bbd7952bebe67b7194c7dd63ec92140485d7/repo-governance/development/quality/checks/test-and-gate-contract.md

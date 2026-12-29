@@ -8,11 +8,6 @@ for file in "$@"; do
 	# pre-commit failure.
 	[[ -e "$file" || -L "$file" ]] || continue
 	case "$file" in
-	.claude/skills/catalog.json | .claude/skills/provenance.json)
-		# These manifests are byte-for-byte output of `harness adapters generate`.
-		# Reformatting them would make a generated adapter stale immediately.
-		continue
-		;;
 	*.ex | *.exs)
 		# The pre-commit hook holds the outer HIPPO boundary, and this call inherits its session as a nested
 		# guarded call, so the Elixir formatter never runs outside one.

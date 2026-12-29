@@ -65,9 +65,9 @@ Performance benchmarks remain opt-in.
 Run `bash scripts/test_release.sh` to exercise release failures and successful ordering with temporary Git repositories
 and mocked Mix/push commands. It never publishes a package or contacts a remote service.
 
-A released version never moves, per [Release Cut](repo-governance/workflows/maintenance/release-cut.md). The package
-manifest (`files`, `licenses`, `links`) and the HexDocs extras stay true to what `mix hex.build` produces, which the
-`hex-package` gate (`scripts/check-package.sh`) checks.
+A released version never moves: never move or replace a release tag or package, and fix a bad release with a new
+version. The package manifest (`files`, `licenses`, `links`) and the HexDocs extras stay true to what `mix hex.build`
+produces, which the `hex-package` gate (`scripts/check-package.sh`) checks.
 
 ## Version numbering
 

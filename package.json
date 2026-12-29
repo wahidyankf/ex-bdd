@@ -3,7 +3,7 @@
   "private": true,
   "description": "Contributor tooling only. The shipped artifact is the ex_bdd Hex package; nothing here is published.",
   "scripts": {
-    "prepare": "husky && bash scripts/generate-local-adapters.sh",
+    "prepare": "husky",
     "format:check": "./hippo run --class ephemeral --resource-tier light --disk-path . -- oxfmt --check .",
     "lint": "./hippo run --class ephemeral --resource-tier light --disk-path . -- oxlint -c .oxlintrc.json --deny-warnings --type-aware ."
   },

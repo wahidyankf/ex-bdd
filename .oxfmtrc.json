@@ -32,13 +32,6 @@
     "test/fixtures/",
     "worktrees/",
     ".markdownlint-cli2.jsonc",
-    ".claude/agents/",
-    ".claude/skills/",
-    ".codex/agents/",
-    ".opencode/agents/",
-    ".commandcode/agents/",
-    ".pi/agents/",
-    ".agents/agents/",
     ".rhino-adapter-transaction-*"
   ]
 }
