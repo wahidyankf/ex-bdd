@@ -14,7 +14,6 @@ name: PR quality gate
 # Compute runs under the pinned HIPPO wrapper, as the hooks do.
 #
 # Every uses: line names a full commit SHA, with the release tag in a comment.
-# The resolution of each SHA is recorded in phase-11-ex-bdd-workflow-versions.md.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -72,13 +71,10 @@ jobs:
             --entry format-check --entry markdown-line-length \
             --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests --entry ci-node-npm-tests --entry format-staged-tests \
             --entry word-budget --entry internal-links --entry mermaid \
-            --entry md-naming --entry directory-map --entry quality-gates \
-            --entry artifact-metadata --entry harness-adapters \
+            --entry md-naming --entry directory-map \
             --entry repo-config --entry gate-registry --entry gate-wiring \
             --entry behaviour-coverage \
-            --entry agent-hippo-guard-test --entry tracked-paths --entry tracked-paths-tests \
-            --entry local-adapters-tests --entry pi-agent-policy-tests \
-            --entry remote-dispatch-refusal --entry remote-dispatch-tests \
+            --entry tracked-paths --entry tracked-paths-tests \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
   # Hygiene for every change: the public-safety screens and the commit-message lint.

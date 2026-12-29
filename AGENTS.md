@@ -1,109 +1,109 @@
-# ex-bdd
+# ex-bdd Contributor and Agent Guide
 
-ex-bdd is an Elixir behaviour-driven development testing framework that runs Gherkin and Markdown feature files as
-ExUnit tests and emits the Cucumber Messages stream. See [README.md](README.md). It is one of seven `ose-projects`
-repositories, a navigation label only; see [related repositories](docs/README.md#project-context).
+ex-bdd is an Elixir behaviour-driven development testing framework. It runs Gherkin and Markdown feature files as ExUnit
+tests and emits the Cucumber Messages stream. See the [README](README.md) and, for the code layout,
+[Architecture](docs/architecture.md#source-layout). It is one of seven `ose-projects` repositories, a navigation label
+only; see [related repositories](docs/README.md#project-context).
 
-For English writing, including replies, use clear, simple, and natural English that is easy for non-native speakers to
-understand. Follow [Writing Style](repo-governance/conventions/writing-style.md).
+Write clear, simple English that non-native speakers can follow, replies included. Keep comments, commit messages, and
+documents brief; explain choices that are not obvious.
 
-## Library
+This repository is public. Write no private names, host names, addresses, or home paths in any file, and never commit
+credentials. Use placeholders such as `<api-token>`.
 
-The code layout is in [Architecture](docs/architecture.md#source-layout).
+## Product Rules
 
-## Production Data
+- Public names, options, step return values, the Messages output, and exit behaviour are a contract. A change to them
+  follows [Semantic Versioning](https://semver.org/) and updates the documentation and `CHANGELOG.md` in the same
+  change.
+- Choose the surface that most helps the user be correct: errors name the cause and the fix, one concept keeps one name
+  everywhere, and nothing fails silently.
+- Keep `README.md`, `GLOSSARY.md`, `docs/`, and `CHANGELOG.md` true to the code.
 
-An agent never directly connects to, queries, inspects, or changes a production data store; it hands the human the query
-to run, per [Production Data Access](repo-governance/conventions/security/production-data-access.md).
+## Build, Test, and Gates
 
-## Gates
+mise pins Elixir, OTP, Node, and pnpm in `.mise.toml`. Node carries repository tooling only and is never part of the
+library or its Hex dependencies.
 
 ```text
-./rhino gate list                                                  # the declared surfaces and entries
-./rhino gate run --surface pull-request --base <sha> --head <sha>  # the landing gate before a pull request
+pnpm install --frozen-lockfile    # locked tooling and Git hooks
+mix deps.get                      # Hex dependencies
+mix precommit                     # format, strict Credo, unused dependencies, tests
+mix validate                      # the CI and release checks
+mix test:integration              # test/integration/
+mix test:e2e                      # test/e2e/, a consumer project; runs on main
+./rhino gate list                 # the declared surfaces and entries
+./rhino gate run --surface pull-request --base <sha> --head <sha>
 ```
 
-`repo-config.yml` is the one gate registry. The husky hooks, the hosted `pr-quality-gate.yml` workflow, and the
-aggregate command dispatch it through `./rhino gate run --surface <surface>`, so a gate added there reaches every
-surface it declares. Under the
-[Test and Gate Contract](repo-governance/development/quality/checks/test-and-gate-contract.md), `pre-commit` formats
-staged files and refuses protected or machine-local paths, `pre-push` runs only the leak scan, and `pull-request` holds
-every other check. The registry follows that placement, except that the main surface, run after each push to `main`,
-repeats most pull-request checks and also runs the consumer-project test (`test:e2e`). C6 stays open in
-[Quality Gates](repo-governance/development/quality-gates.md), which records the status of each rule.
+`repo-config.yml` is the one gate registry. The husky hooks and `pr-quality-gate.yml` dispatch it through
+`./rhino gate run`. When a gate changes, keep the workflow's `--entry` selections and the README Gates table true.
+[Quality Gates](QUALITY_GATES.md) records the gate and stack decisions.
 
-`./rhino` installs the RHINO release `rhino.lock` pins and verifies it before running; exit `125` is the wrapper
-refusing. This repository pins RHINO and HIPPO: no FERRET. `./hippo` guards local runs under the shared reservation.
+- `specs/behaviours/` is the canonical behaviour corpus. Read the affected files before a change.
+- Work test-first: see the test fail for the stated reason, then implement.
+- `mix test --cover` enforces the 99% unit coverage floor set in `mix.exs`. Never lower a floor, skip a check, or
+  suppress a lint finding. Fix every failure at its cause, one that was there before included.
+- Never skip a hook with `--no-verify`.
 
-## Testing
+## Compute Under HIPPO
 
-Work test-first under [Test-Driven Development](repo-governance/development/quality/testing/test-driven-development.md).
-The suite runs unit, behaviour (`test/ex_bdd/behavior/`), and pinned Compatibility Kit corpus layers through `mix test`.
-Integration tests in `test/integration/` run through `mix test:integration`. `mix test:e2e` runs the consumer-project
-test in `test/e2e/`. Dialyzer stays deferred, per the
-[repository adapter](repo-governance/development/quality/stacks/repository-adapter.md). `mix test --cover` enforces the
-99% unit coverage floor set in `mix.exs`.
+- Run builds, tests, and gates through `./hippo`, for example
+  `./hippo run --class ephemeral --resource-tier standard --disk-path . -- <command>`. Pick the smallest tier that fits.
+  Never bypass the guard.
+- Exit `124`: a limit stopped the work; read the reason on stderr and retry later. Exit `125`: hippo itself failed; fix
+  the cause it names. Exit `2`: fix the call, or report a HIPPO fault.
+- Report a HIPPO or RHINO defect to its own repository. Do not work around it here.
 
-## Tooling
+## Safety Rules
 
-mise pins Elixir and OTP (`.mise.toml`); `mix deps.get` installs the Hex dependencies. `mix precommit` runs format,
-credo, and tests before committing. Node carries repository tooling only — oxlint, oxfmt, TypeScript, markdownlint-cli2,
-commitlint, and husky, as `devDependencies` of a private `package.json` — and is never part of the library or its Hex
-dependencies. mise pins Node.js and pnpm in `.mise.toml`; `pnpm install --frozen-lockfile` installs it and the hooks.
+- Never open `.env*` files (except `.env.example`), files under `secrets/` or `credentials/`, private keys anywhere, or
+  `agent-context.local.yml`.
+- Never connect to a production data store, even to read. Give a person the query to run instead.
+- When a task needs another repository, a notes folder, or another machine, run `./rhino context list` first. Never
+  commit a `*.local.yml` file. Send remote compute only to a machine that listing names.
+- Never force push, reset, discard uncommitted work, or delete a branch or stash you did not create without the owner's
+  approval for that one command.
+- In a status update or final message, hand the user only a step that needs their own access, presence, or a new
+  decision. Do every other step yourself.
 
-## Delivery
+## Version Control and Delivery
 
-Every change starts in a task worktree at `worktrees/<task>`, never a sibling directory, and lands through a pull
-request merged by squash under [Pull Request Merge](repo-governance/development/workflow/pull-request-merge.md), once
-the `quality-gate` check passes on its head. The [PR Leak Review](repo-governance/workflows/quality/pr-leak-review.md)
-harness refuses any push or merge without a fresh `leak-reviewer` pass on that head. Everything pushed is public, so
-commits, branch names, and pull-request text pass the `scripts/public-safety/` screen first. After the merge,
-[Dev Artifact Clean-Up](repo-governance/workflows/maintenance/dev-artifact-clean-up.md) removes the worktree and task
-branch and fast-forwards `main`. Never use a co-author trailer in a commit message.
+- Commit or push only when the owner asked for it or an approved plan step says so.
+- Every change starts in a task worktree at `worktrees/<task>`, never in a sibling directory, from a fetched
+  `origin/main`. Run `pnpm install --frozen-lockfile` there first, so its hooks are active.
+- Commit thematically with Conventional Commits. Never use a co-author trailer.
+- Open a pull request as a draft, with a body that says what changed, why, and how it was proved. Screen its text first
+  with `scripts/public-safety/outbound-preflight.sh`; only exit `0` publishes.
+- Before every push and merge, an independent leak review of the exact head must pass. Run it from a maintainer command
+  center, never from the checkout under review. A review of an older head does not count.
+- After the merge, remove the worktree and the task branch, and fast-forward `main`.
+
+### Merge
+
+Every merge needs all of these:
+
+- The `quality-gate` check is green on the current head, after the pull request left draft.
+- The branch is up to date with `main`, and every review conversation is resolved.
+- The leak review of that head passed, and the merge is authorized.
+- An agent merges only a pull request that has been ready for review for at least 30 minutes. Only the owner waives
+  this, for one named pull request.
+- An agent never merges another person's pull request without the owner's direct permission.
+- Never merge over a failing or pending required check, or with an administrative override.
+
+Squash, with `gh pr merge <number> --squash --match-head-commit <head>`. Before cleanup, check that the landed tree
+equals the reviewed head tree.
+
+**Pipeline outage:** a run that is missing, cancelled, or failing because the CI service itself is down is not a pass.
+`quality-gate` is a required check, so check the service status, record what you saw, wait, and rerun; never bypass it.
+A failure that persists across unrelated changes is a defect to fix, not an outage.
+
+## Releases
+
+A release needs the owner's authorization and follows the [release process](RELEASE_PROCESS.md). A released version
+never moves: fix a bad release with a new one.
 
 ## Documents
 
-- Every Markdown line is at most 120 columns, and every conceptual diagram is a Mermaid block carrying an accessible
-  title and description, per [Markdown Line Length](repo-governance/conventions/markdown-line-length.md) and
-  [Markdown Visualizations](repo-governance/conventions/markdown-visualizations.md): no image or inline HTML.
-- `AGENTS.md`, `CLAUDE.md`, and each `repo-governance/**/*.md` and `.agents/**/*.md` file hold 1000 words at most.
-- Governed documents declare `description` and `when_to_use` front matter, per
-  [Artifact Metadata](repo-governance/conventions/structure/artifact-metadata.md).
-- Before any rule edit, follow [Rules Propagation](repo-governance/workflows/quality/rules-propagation.md). A later
-  catalog change is taken only through [Adopt Artifact](repo-governance/workflows/adoption/adopt-artifact.md).
-
-## Machine-Local Files
-
-- When a task needs another repository, a notes folder, or another machine, run `./rhino context list` first and never
-  open or commit `agent-context.local.yml`, per
-  [Local Agent Context](repo-governance/conventions/structure/local-agent-context.md).
-- A person's models and efforts go in the ignored `repo-config.local.yml`, per
-  [Local Configuration](repo-governance/conventions/structure/local-configuration.md).
-- Remote compute goes only to machines that listing names, per
-  [Remote Dispatch](repo-governance/development/workflow/resource-aware-development/004-remote-dispatch.md).
-- Hooks generate agent adapters after a merge, a branch change, an install, and a session start; a rebase with local
-  commits skips the merge hook, per
-  [Adapter Generation Hooks](repo-governance/development/agents/harness-adapters/004-adapter-generation-hooks.md).
-- Start Pi at the repository root and trust the project, or its [policy guard](.pi/README.md) does not load.
-
-## Governance and Agents
-
-| Path               | Holds                                                                          |
-| ------------------ | ------------------------------------------------------------------------------ |
-| `repo-governance/` | principles, conventions, development standards, and workflows from `ose-rules` |
-| `agents/`          | canonical agent definitions                                                    |
-| `.agents/skills/`  | canonical skills, one directory each with a `SKILL.md`                         |
-
-`./rhino harness adapters generate` renders the declared harness adapters from `agents/`, `.agents/skills/`, and
-`repo-config.yml`; never hand-edit them. Agent adapters are generated on each machine and ignored by Git, so run it
-after cloning and after the first pull past this rule; skill adapters and `CLAUDE.md` stay tracked. Dispatch every
-create, modify, update, or delete of code or declarative configuration to the fitting `swe-*` agent, except a harness
-without subagents or a tool repin, per [SWE Delegation](repo-governance/development/agents/swe-delegation.md).
-`pr-review-*` agents run the PR Review gate; plan and docs agents run their workflows.
-
-In any status update, final message, request, or list to the user, hand over only a step that needs the user's own
-access, presence, or a new decision. The agent carries out every other step itself, including one the user already
-decided or approved.
-
-Reason: a listed step the agent could do, or one the user already decided, wastes the user's time and misstates what
-blocks the work.
+Keep Markdown within 120 columns and this file within 1000 words. Keep every internal link resolving. Draw diagrams as
+top-to-bottom Mermaid (`flowchart TD`) with `accTitle` and `accDescr`; use no image or inline HTML.
