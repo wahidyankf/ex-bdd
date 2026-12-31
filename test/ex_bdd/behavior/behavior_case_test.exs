@@ -1,6 +1,5 @@
 defmodule ExBdd.BehaviorCaseTest do
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule BasicSteps do

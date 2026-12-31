@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.ReturnValuesTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/return_values.feature: Return a map directly
   test "a step that returns a map merges it into the context" do

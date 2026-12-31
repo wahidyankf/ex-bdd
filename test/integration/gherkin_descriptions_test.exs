@@ -1,8 +1,8 @@
 defmodule GherkinDescriptionsTest do
   use ExUnit.Case, async: true
-  @moduletag :integration
 
   alias ExBdd.Gherkin.Parser
+  @moduletag :integration
 
   describe "feature descriptions" do
     test "feature description is captured" do
@@ -198,8 +198,10 @@ defmodule GherkinDescriptionsTest do
 
     test "previously-failing CCK fixtures with scenario descriptions now parse" do
       for fixture <- ["attachments/attachments.feature", "hooks-skipped/hooks-skipped.feature"] do
+        path = Path.join("test/fixtures/cck", fixture)
+
         feature =
-          Path.join("test/fixtures/cck", fixture)
+          path
           |> File.read!()
           |> Parser.parse()
 
@@ -315,9 +317,18 @@ defmodule GherkinDescriptionsTest do
       assert length(feature.scenarios) == 3
 
       [standard, backtick, media] = feature.scenarios
-      assert standard.steps |> hd() |> Map.fetch!(:docstring) =~ "Here is some content"
-      assert backtick.steps |> hd() |> Map.fetch!(:docstring) =~ "Here is some content"
-      assert media.steps |> hd() |> Map.fetch!(:docstring_media_type) == "application/json"
+
+      assert standard.steps
+             |> hd()
+             |> Map.fetch!(:docstring) =~ "Here is some content"
+
+      assert backtick.steps
+             |> hd()
+             |> Map.fetch!(:docstring) =~ "Here is some content"
+
+      assert media.steps
+             |> hd()
+             |> Map.fetch!(:docstring_media_type) == "application/json"
     end
   end
 end

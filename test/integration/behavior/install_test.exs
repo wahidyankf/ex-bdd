@@ -1,20 +1,23 @@
 defmodule Mix.Tasks.ExBdd.InstallIntegrationTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   import Igniter.Test
+  @moduletag :integration
 
   # @scenario specs/behaviours/install.feature: mix ex_bdd.install wires test_helper.exs and mix.exs
   test "mix ex_bdd.install wires test_helper.exs and mix.exs" do
     dir = Path.join(System.tmp_dir!(), "ex_bdd_install_#{System.unique_integer([:positive])}")
-    File.mkdir_p!(Path.join(dir, "test"))
+    test_dir = Path.join(dir, "test")
+    File.mkdir_p!(test_dir)
     helper = Path.join(dir, "test/test_helper.exs")
     mix_exs = Path.join(dir, "mix.exs")
     File.write!(helper, "ExUnit.start()\n")
 
     try do
+      project = test_project(files: %{"test/test_helper.exs" => File.read!(helper)})
+
       installed =
-        test_project(files: %{"test/test_helper.exs" => File.read!(helper)})
+        project
         |> Igniter.compose_task("ex_bdd.install")
         |> apply_igniter!()
 

@@ -9,11 +9,10 @@ defmodule ExBdd.HookExpansionTest do
   `ExUnit.run` (the same `ExUnit.after_suite` callback as a real run).
   """
 
-  use ExBdd.BehaviorCase
-  @moduletag :integration
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
   alias ExBdd.RunCoordinator
+  @moduletag :integration
 
   # One single-scenario `@async` feature per name, each scenario running
   # `step`, so several feature modules reach the run hooks concurrently.
@@ -48,6 +47,7 @@ defmodule ExBdd.HookExpansionTest do
     # made from `RunCoordinator.before_all_context/1`. Deterministic, unlike
     # sleeping and hoping they arrive. When `max_cases` caps how many async
     # modules run at once, only those that can run concurrently are awaited.
+    @spec await(term()) :: term()
     def await(others) do
       expected = min(others, ExUnit.configuration()[:max_cases] - 1)
       poll(expected, System.monotonic_time(:millisecond) + 5_000)
@@ -70,7 +70,8 @@ defmodule ExBdd.HookExpansionTest do
     end
 
     defp waiters do
-      {:monitored_by, monitors} = Process.info(Process.whereis(RunCoordinator), :monitored_by)
+      coordinator = Process.whereis(RunCoordinator)
+      {:monitored_by, monitors} = Process.info(coordinator, :monitored_by)
       Enum.filter(monitors, &(is_pid(&1) and in_before_all_context?(&1)))
     end
 
@@ -286,8 +287,7 @@ defmodule ExBdd.HookExpansionTest do
       end
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/hook_outcomes.feature: A before_all that returns an error fails every scenario in the run
+    # @scenario specs/behaviours/hook_outcomes.feature: A before_all that errors fails every scenario in the run
     test "a BeforeAll failure fails every scenario; remaining global hooks still run" do
       run =
         run_feature(fixture("global-hooks-beforeall-error"),
@@ -453,8 +453,7 @@ defmodule ExBdd.HookExpansionTest do
       assert {:after_step, "a pending step", :pending} in run.events
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/hook_outcomes.feature: A before hook that returns pending or an error fails its scenario
+    # @scenario specs/behaviours/hook_outcomes.feature: A before hook that is pending or errors fails its scenario
     # @scenario specs/behaviours/global_hooks.feature: a before-step hook runs before each step of a tagged scenario
     test "a failing before_step hook fails the scenario and skips the step body" do
       defmodule FailingBeforeStepHooks do

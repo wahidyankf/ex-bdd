@@ -99,17 +99,19 @@ defmodule ExBdd.E2E.ConsumerProjectTest do
     {output, status} = install
     assert status == 0, output
 
-    assert File.read!(Path.join(dir, "test/test_helper.exs")) ==
+    helper_path = Path.join(dir, "test/test_helper.exs")
+
+    assert File.read!(helper_path) ==
              "ExUnit.start()\nExBdd.compile_features!()\n"
 
-    mix_exs = File.read!(Path.join(dir, "mix.exs"))
+    mix_exs_path = Path.join(dir, "mix.exs")
+    mix_exs = File.read!(mix_exs_path)
     assert mix_exs =~ "~r/features\\/step_definitions/"
     assert mix_exs =~ "~r/features\\/support/"
   end
 
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/behaviours/markdown_feature_files.feature: feature files written in Markdown are discovered and their scenarios run like plain ones
-  test "feature files written in Markdown are discovered and their scenarios run like plain ones",
+  # @scenario specs/behaviours/markdown_feature_files.feature: Markdown features are found and run like plain ones
+  test "Markdown features are found and run like plain ones",
        %{tests: tests} do
     {output, status} = tests
     assert status == 0, output
@@ -123,13 +125,19 @@ defmodule ExBdd.E2E.ConsumerProjectTest do
   end
 
   defp write_consumer!(dir) do
-    File.write!(Path.join(dir, "mix.exs"), mix_exs())
-    File.mkdir_p!(Path.join(dir, "test/features/step_definitions"))
-    File.write!(Path.join(dir, "test/test_helper.exs"), "ExUnit.start()\n")
-    File.write!(Path.join(dir, "test/features/checkout.feature"), @plain_feature)
-    File.write!(Path.join(dir, "test/features/receipts.feature.md"), @markdown_feature)
-    File.write!(Path.join(dir, "test/features/step_definitions/checkout_steps.exs"), @steps)
-    File.write!(Path.join(dir, "test/markdown_parser_test.exs"), @unit_test)
+    write_file!(dir, "mix.exs", mix_exs())
+    step_dir = Path.join(dir, "test/features/step_definitions")
+    File.mkdir_p!(step_dir)
+    write_file!(dir, "test/test_helper.exs", "ExUnit.start()\n")
+    write_file!(dir, "test/features/checkout.feature", @plain_feature)
+    write_file!(dir, "test/features/receipts.feature.md", @markdown_feature)
+    write_file!(dir, "test/features/step_definitions/checkout_steps.exs", @steps)
+    write_file!(dir, "test/markdown_parser_test.exs", @unit_test)
+  end
+
+  defp write_file!(dir, relative, content) do
+    path = Path.join(dir, relative)
+    File.write!(path, content)
   end
 
   # The consumer depends on this checkout by path, and on every dependency of this checkout

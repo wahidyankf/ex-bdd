@@ -1,10 +1,10 @@
 defmodule ExBdd.Messages.EmitterTest do
   # async: false — the coordinator is a named singleton holding the sink
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.Messages.Emitter
   alias ExBdd.RunCoordinator
+  @moduletag :integration
 
   defmodule Steps do
     use ExBdd.StepDefinition
@@ -31,13 +31,23 @@ defmodule ExBdd.Messages.EmitterTest do
       registry = ExBdd.StepRegistry.new([Steps])
       path = Path.join(tmp_dir, "messages.ndjson")
 
-      # Called through apply/3 so the deprecation doesn't warn at compile time
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      assert apply(Emitter, :configure, [path, [], registry, [], %{"ignored" => %{}}, 5]) == :ok
+      # Called through Function.capture/3 so the deprecation doesn't warn at compile time
+      assert Function.capture(Emitter, :configure, 6).(
+               path,
+               [],
+               registry,
+               [],
+               %{"ignored" => %{}},
+               5
+             ) == :ok
+
       RunCoordinator.flush_messages(%{failures: 0})
 
       step_definition_ids =
-        for line <- path |> File.read!() |> String.split("\n", trim: true),
+        for line <-
+              path
+              |> File.read!()
+              |> String.split("\n", trim: true),
             %{"stepDefinition" => %{"id" => id}} <- [JSON.decode!(line)],
             do: id
 

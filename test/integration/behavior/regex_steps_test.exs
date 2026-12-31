@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.RegexStepsTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/regex_steps.feature: regex captures arrive as strings
   test "regex captures arrive as strings" do

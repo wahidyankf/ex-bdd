@@ -7,8 +7,7 @@ defmodule ExBdd.DataTablesBehaviorTest do
   wrong number of cells fails the run instead of silently losing values.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule Steps do

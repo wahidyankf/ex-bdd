@@ -25,7 +25,7 @@ Scenario: a retried attempt is numbered from one
   # Behaviour: BH-68
   # Exemption(e2e): retry is applied only by the runner under its config API; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: Undefined, ambiguous, and pending scenarios are not retried under a config limit
+  Scenario: Undefined, ambiguous, and pending scenarios are not retried
     When the sub-run "undefined, ambiguous, and pending scenarios under a retry limit" runs
     Then the sub-run has 3 failures and 0 passed
     And the sub-run events are "pending_attempt"

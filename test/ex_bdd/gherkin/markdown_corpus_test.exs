@@ -4,9 +4,8 @@ defmodule ExBdd.Gherkin.MarkdownCorpusTest do
   use ExUnit.Case, async: false
 
   describe "Markdown feature files in a corpus" do
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/markdown_feature_files.feature: feature files written in Markdown are discovered and their scenarios run like plain ones
-    test "feature files written in Markdown are discovered and their scenarios run like plain ones" do
+    # @scenario specs/behaviours/markdown_feature_files.feature: Markdown features are found and run like plain ones
+    test "Markdown features are found and run like plain ones" do
       path = ExBdd.MarkdownFixture.path()
 
       discovered = ExBdd.Discovery.discover(features: [path], steps: [], support: [])

@@ -1,9 +1,9 @@
 defmodule ExBdd.CckValidationTest do
   use ExUnit.Case, async: true
-  @moduletag :integration
 
   alias ExBdd.CckSchema
   alias ExBdd.CckStream
+  @moduletag :integration
 
   defp minimal do
     "test/fixtures/cck/minimal/minimal.ndjson"
@@ -40,7 +40,9 @@ defmodule ExBdd.CckValidationTest do
 
     for {type, fun} <- mutations do
       assert_raise ExUnit.AssertionError, fn ->
-        stream |> change(type, fun) |> Enum.each(&CckSchema.assert_valid/1)
+        stream
+        |> change(type, fun)
+        |> Enum.each(&CckSchema.assert_valid/1)
       end
     end
 
@@ -101,11 +103,13 @@ defmodule ExBdd.CckValidationTest do
     [started, step_started, step_finished, finished, run_finished] = Enum.drop(stream, 7)
 
     other_case =
-      List.last(prefix)
+      prefix
+      |> List.last()
       |> put_in(["testCase", "id"], "other-case")
       |> put_in(["testCase", "testSteps", Access.at(0), "id"], "other-step")
 
-    prefix = prefix ++ [other_case]
+    reversed_prefix = Enum.reverse(prefix)
+    prefix_2 = Enum.reverse([other_case | reversed_prefix])
 
     other_started =
       started
@@ -135,7 +139,7 @@ defmodule ExBdd.CckValidationTest do
     }
 
     interleaved =
-      prefix ++
+      prefix_2 ++
         [
           started,
           other_started,
@@ -154,19 +158,24 @@ defmodule ExBdd.CckValidationTest do
     cross_case = put_in(attachment, ["attachment", "testStepId"], "other-step")
 
     assert_raise ExUnit.AssertionError, fn ->
-      interleaved |> List.insert_at(12, cross_case) |> CckStream.assert_valid()
+      interleaved
+      |> List.insert_at(12, cross_case)
+      |> CckStream.assert_valid()
     end
 
     for index <- [10, 17] do
       assert_raise ExUnit.AssertionError, fn ->
-        List.insert_at(interleaved, index, other.(attachment)) |> CckStream.assert_valid()
+        interleaved
+        |> List.insert_at(index, other.(attachment))
+        |> CckStream.assert_valid()
       end
     end
 
     assert_raise ExUnit.AssertionError, fn ->
-      (prefix ++
-         [started, other_started, step_started, other.(step_finished), finished, run_finished])
-      |> CckStream.assert_valid()
+      CckStream.assert_valid(
+        prefix_2 ++
+          [started, other_started, step_started, other.(step_finished), finished, run_finished]
+      )
     end
   end
 
@@ -183,11 +192,16 @@ defmodule ExBdd.CckValidationTest do
       }
     }
 
-    assert :ok = stream |> List.insert_at(9, attachment) |> CckStream.assert_valid()
+    assert :ok =
+             stream
+             |> List.insert_at(9, attachment)
+             |> CckStream.assert_valid()
 
     for index <- [8, 10, 11, 12] do
       assert_raise ExUnit.AssertionError, fn ->
-        stream |> List.insert_at(index, attachment) |> CckStream.assert_valid()
+        stream
+        |> List.insert_at(index, attachment)
+        |> CckStream.assert_valid()
       end
     end
   end
@@ -203,7 +217,7 @@ defmodule ExBdd.CckValidationTest do
 
     # The BeforeAll attachment sits between its run hook's
     # testRunHookStarted and testRunHookFinished
-    attachment_index = Enum.find_index(stream, &match?(%{"attachment" => _}, &1))
+    attachment_index = Enum.find_index(stream, &match?(%{"attachment" => _attachment}, &1))
     attachment = Enum.at(stream, attachment_index)
     %{"attachment" => %{"testRunHookStartedId" => hook_started_id}} = attachment
     stream_without_attachment = List.delete_at(stream, attachment_index)
@@ -220,13 +234,15 @@ defmodule ExBdd.CckValidationTest do
       )
 
     case_started =
-      Enum.find_index(stream_without_attachment, &match?(%{"testCaseStarted" => _}, &1))
+      Enum.find_index(stream_without_attachment, &match?(%{"testCaseStarted" => _started}, &1))
 
     # Before its hook started, right after it finished, and later inside a
     # test case
     for index <- [hook_started, hook_finished + 1, case_started + 1] do
       assert_raise ExUnit.AssertionError, fn ->
-        stream_without_attachment |> List.insert_at(index, attachment) |> CckStream.assert_valid()
+        stream_without_attachment
+        |> List.insert_at(index, attachment)
+        |> CckStream.assert_valid()
       end
     end
   end

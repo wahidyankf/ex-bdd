@@ -50,7 +50,7 @@ defmodule ExBdd.StepDefinitionTest do
       steps = MultiStepModule.__ex_bdd_steps__()
 
       assert length(steps) == 3
-      patterns = Enum.map(steps, fn {pattern, _} -> pattern end)
+      patterns = Enum.map(steps, fn {pattern, _meta} -> pattern end)
       assert patterns == ["first step", "second step", "third step"]
     end
 
@@ -68,7 +68,7 @@ defmodule ExBdd.StepDefinitionTest do
       end
 
       steps = UniqueFuncModule.__ex_bdd_steps__()
-      func_names = Enum.map(steps, fn {_, meta} -> meta.function end)
+      func_names = Enum.map(steps, fn {_pattern, meta} -> meta.function end)
 
       assert length(Enum.uniq(func_names)) == length(func_names)
 

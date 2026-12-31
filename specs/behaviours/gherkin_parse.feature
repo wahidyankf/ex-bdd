@@ -3,7 +3,7 @@ Feature: Parsing Gherkin text
 # Behaviour: BH-14
 # Exemption(e2e): parser output is an Elixir value reached only via Parser.parse; alternative-proof: test:integration
 @e2e-exempt
-Scenario: parse reads the feature name, tags, and scenarios of a feature text
+Scenario: parse reads a feature's name, tags, and scenarios
   Given this Gherkin text:
     """
     @parsed
@@ -50,7 +50,7 @@ Scenario: parse reads a feature.md path as Markdown
   # Behaviour: BH-36
   # Exemption(e2e): parser output is an Elixir value reached only via Parser.parse; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: .feature.md headings at any level, fences, and inline-code tags parse
+  Scenario: .feature.md headings at any level, fences, inline-code tags parse
     Given this Markdown text:
       """
       `@md-tagged`

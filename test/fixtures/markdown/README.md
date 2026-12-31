@@ -8,5 +8,5 @@
 - `test/integration/gherkin_test.exs` counts its scenarios and outlines in the corpus check.
 - `test/features/step_definitions/markdown_steps.exs` and `test/support/corpus_fixtures.ex` use its path.
 
-The corpus scenario "feature files written in Markdown are discovered and their scenarios run like plain ones" covers
+The corpus scenario "Markdown features are found and run like plain ones" covers
 how Markdown feature files are discovered and run.

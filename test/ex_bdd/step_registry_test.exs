@@ -121,7 +121,7 @@ defmodule ExBdd.StepRegistryTest do
     test "records where each definition lives and how to invoke it" do
       registry = StepRegistry.new([RegexSteps])
 
-      [first | _] = StepRegistry.definitions(registry)
+      [first | _rest] = StepRegistry.definitions(registry)
 
       assert first.kind == :regex
       assert first.source == "^there are (\\d+) cukes(?: in my (\\w+))?(?: today)?$"
@@ -167,7 +167,10 @@ defmodule ExBdd.StepRegistryTest do
       assert warning =~ "undefined parameter type {mood}"
       assert warning =~ "will be ignored"
 
-      refute Enum.any?(StepRegistry.definitions(registry), &(&1.module == UndefinedTypeSteps))
+      refute registry
+             |> StepRegistry.definitions()
+             |> Enum.any?(&(&1.module == UndefinedTypeSteps))
+
       assert StepRegistry.match(registry, "the sky is grey") == :undefined
     end
 
@@ -250,7 +253,7 @@ defmodule ExBdd.StepRegistryTest do
 
       parameter_type(:color,
         regexp: ~r/red|blue/,
-        transform: fn _ -> raise "transform ran" end
+        transform: fn _context -> raise "transform ran" end
       )
     end
 
@@ -294,7 +297,10 @@ defmodule ExBdd.StepRegistryTest do
     test "shows expressions as written and regexes as sigils, flags included" do
       registry = StepRegistry.new([CukeSteps, RegexSteps])
 
-      displays = registry |> StepRegistry.definitions() |> Enum.map(&Definition.display_pattern/1)
+      displays =
+        registry
+        |> StepRegistry.definitions()
+        |> Enum.map(&Definition.display_pattern/1)
 
       assert "I have {int} cukes" in displays
       assert "~r/no captures here/" in displays

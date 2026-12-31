@@ -24,12 +24,12 @@ defmodule ConfigurationSteps do
   end
 
   step "discovery loaded the step module {string}", %{args: [module]} = context do
-    assert Module.concat([module]) in context.discovered.step_modules
+    assert Module.safe_concat([module]) in context.discovered.step_modules
     context
   end
 
   step "discovery loaded the support module {string}", %{args: [module]} = context do
-    assert Module.concat([module]) in context.discovered.hook_modules
+    assert Module.safe_concat([module]) in context.discovered.hook_modules
     context
   end
 end

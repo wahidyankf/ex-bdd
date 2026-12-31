@@ -686,7 +686,11 @@ defmodule ExBdd.CckApproval.Definitions do
 
     step "an array with {int} bytes is attached as {string}",
          %{args: [size, media_type]} = context do
-      bytes = :binary.list_to_bin(Enum.to_list(0..(size - 1)))
+      bytes =
+        0..(size - 1)
+        |> Enum.to_list()
+        |> :binary.list_to_bin()
+
       ExBdd.attach(context, {:bytes, bytes}, media_type)
     end
 

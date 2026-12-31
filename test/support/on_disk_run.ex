@@ -13,6 +13,7 @@ defmodule ExBdd.OnDiskRun do
   alias ExBdd.BehaviorCase.Collector
 
   @doc "Returns `{result, events}` for the feature, step, and optional support text."
+  @spec run(term(), term(), term()) :: term()
   def run(feature_text, steps_text, support_text \\ nil) do
     dir = Path.join(System.tmp_dir!(), "ex_bdd_on_disk_#{System.unique_integer([:positive])}")
     File.mkdir_p!(dir)

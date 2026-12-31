@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.TableEscapesTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/advanced_features.feature: Escaped pipes and newlines in table cells
   test "escaped pipes and newlines in table cells reach the step unescaped" do

@@ -1,8 +1,8 @@
 defmodule GherkinRulesTest do
   use ExUnit.Case, async: true
-  @moduletag :integration
 
   alias ExBdd.Gherkin.Parser
+  @moduletag :integration
 
   describe "Rule parsing" do
     # @scenario specs/behaviours/rules.feature: a scenario inherits the rule tag

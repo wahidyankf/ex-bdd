@@ -1,7 +1,8 @@
 defmodule ExBdd.TestCaseTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{Parser, Pickles}
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.Pickles
   alias ExBdd.StepRegistry
   alias ExBdd.TestCase
   alias ExBdd.TestCase.HookStep
@@ -28,7 +29,7 @@ defmodule ExBdd.TestCaseTest do
 
     parameter_type(:exploding,
       regexp: ~r/apples/,
-      transform: fn _ -> raise "transform ran while building the test case" end
+      transform: fn _context -> raise "transform ran while building the test case" end
     )
   end
 
@@ -82,7 +83,10 @@ defmodule ExBdd.TestCaseTest do
 
   setup do
     [pickle] =
-      @feature |> Parser.parse() |> Map.put(:file, "f.feature") |> pickles()
+      @feature
+      |> Parser.parse()
+      |> Map.put(:file, "f.feature")
+      |> pickles()
 
     %{
       scenario: %{pickle_id: pickle.id, pickle_steps: pickle.steps},
@@ -154,7 +158,7 @@ defmodule ExBdd.TestCaseTest do
       assert [
                %PickleTestStep{match: {:ok, %{source: "the app is running"}}},
                %PickleTestStep{match: {:ok, %{source: "I have {int} {word}"}}},
-               %PickleTestStep{match: {:ambiguous, [%{source: "I have {int} cukes"}, _]}},
+               %PickleTestStep{match: {:ambiguous, [%{source: "I have {int} cukes"}, _other]}},
                %PickleTestStep{match: :undefined}
              ] = test_case.pickle_test_steps
     end
@@ -164,7 +168,12 @@ defmodule ExBdd.TestCaseTest do
 
       test_case = TestCase.new(ctx.scenario, registry, ctx.hooks, [])
 
-      assert [_, %PickleTestStep{match: {:ok, %{source: "I have {int} {exploding}"}}}, _, _] =
+      assert [
+               _before,
+               %PickleTestStep{match: {:ok, %{source: "I have {int} {exploding}"}}},
+               _after,
+               _last
+             ] =
                test_case.pickle_test_steps
     end
   end
@@ -173,7 +182,12 @@ defmodule ExBdd.TestCaseTest do
     test "number every test step in run order: before hooks, pickle steps, after hooks", ctx do
       test_case = TestCase.new(ctx.scenario, ctx.registry, ctx.hooks, ["database"])
 
-      assert Enum.map(TestCase.test_steps(test_case), & &1.position) == Enum.to_list(0..7)
+      positions =
+        test_case
+        |> TestCase.test_steps()
+        |> Enum.map(& &1.position)
+
+      assert positions == Enum.to_list(0..7)
 
       assert [%HookStep{position: 0}, %HookStep{position: 1}] = test_case.before_hooks
       assert Enum.map(test_case.pickle_test_steps, & &1.position) == [2, 3, 4, 5]

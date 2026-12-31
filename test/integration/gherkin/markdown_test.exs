@@ -1,8 +1,9 @@
 defmodule ExBdd.Gherkin.MarkdownTest do
   use ExUnit.Case, async: true
-  @moduletag :integration
 
-  alias ExBdd.Gherkin.{Markdown, Parser}
+  alias ExBdd.Gherkin.Markdown
+  alias ExBdd.Gherkin.Parser
+  @moduletag :integration
 
   describe "parse/2 dispatch" do
     # @scenario specs/behaviours/gherkin_parse.feature: parse reads a feature.md path as Markdown
@@ -20,7 +21,8 @@ defmodule ExBdd.Gherkin.MarkdownTest do
 
   describe "the CCK markdown sample" do
     test "parses with the reference structure and source line numbers" do
-      feature = Markdown.parse(File.read!("test/fixtures/cck/markdown/markdown.feature.md"))
+      source = File.read!("test/fixtures/cck/markdown/markdown.feature.md")
+      feature = Markdown.parse(source)
 
       assert feature.name == "Cheese"
       assert feature.line == 0
@@ -77,7 +79,7 @@ defmodule ExBdd.Gherkin.MarkdownTest do
         """)
 
       assert feature.name == "Deep"
-      assert [%{name: "level does not matter", steps: [_]}] = feature.scenarios
+      assert [%{name: "level does not matter", steps: [_step]}] = feature.scenarios
     end
 
     test "keyword synonyms: Example, Scenario Template, Scenarios" do
@@ -142,11 +144,18 @@ defmodule ExBdd.Gherkin.MarkdownTest do
         """)
 
       assert [%{name: "bare"}] = feature.scenarios
-      assert feature.background.steps |> hd() |> Map.get(:text) == "feature setup"
+
+      assert feature.background.steps
+             |> hd()
+             |> Map.get(:text) == "feature setup"
 
       assert [rule] = feature.rules
       assert rule.name == "first rule"
-      assert rule.background.steps |> hd() |> Map.get(:text) == "rule setup"
+
+      assert rule.background.steps
+             |> hd()
+             |> Map.get(:text) == "rule setup"
+
       assert [%{name: "ruled"}] = rule.scenarios
     end
   end
@@ -185,7 +194,7 @@ defmodule ExBdd.Gherkin.MarkdownTest do
         """)
 
       assert feature.name == "## Scenario: taken as the feature name"
-      assert [%{name: "a real scenario", steps: [_]}] = feature.scenarios
+      assert [%{name: "a real scenario", steps: [_step]}] = feature.scenarios
     end
   end
 
@@ -317,7 +326,7 @@ defmodule ExBdd.Gherkin.MarkdownTest do
           | Doritos |        |
         """)
 
-      [%{steps: [step, _], examples: [examples]}] = feature.scenarios
+      [%{steps: [step, _second_step], examples: [examples]}] = feature.scenarios
 
       assert step.datatable == [
                ["name", "flavor", "size"],
@@ -591,7 +600,7 @@ defmodule ExBdd.Gherkin.MarkdownTest do
         """)
 
       assert feature.tags == []
-      assert [%{tags: [], steps: [_]}] = feature.scenarios
+      assert [%{tags: [], steps: [_step]}] = feature.scenarios
     end
   end
 

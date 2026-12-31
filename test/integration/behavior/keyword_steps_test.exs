@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.KeywordStepsTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/simple.feature: But steps run like And steps
   test "a But step runs like an And step on disk" do

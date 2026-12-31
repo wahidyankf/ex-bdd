@@ -5,12 +5,13 @@ defmodule ExBdd.CckStream do
   """
   import ExUnit.Assertions
 
+  @spec assert_valid(term()) :: term()
   def assert_valid(envelopes) do
-    assert [%{"meta" => %{"protocolVersion" => "34.2.1"}} | _] = envelopes
+    assert [%{"meta" => %{"protocolVersion" => "34.2.1"}} | _rest] = envelopes
 
     state = %{ids: %{}, run: nil, cases: %{}, attempts: %{}, hooks: MapSet.new()}
 
-    state =
+    state_2 =
       envelopes
       |> Enum.with_index()
       |> Enum.reduce(state, fn {envelope, index}, state ->
@@ -22,7 +23,7 @@ defmodule ExBdd.CckStream do
         lifecycle(type, payload, state)
       end)
 
-    assert state.run == :finished, "missing testRunFinished"
+    assert state_2.run == :finished, "missing testRunFinished"
     :ok
   end
 
@@ -112,7 +113,7 @@ defmodule ExBdd.CckStream do
   defp lifecycle("testStepStarted", payload, state) do
     update_attempt(state, payload, fn attempt ->
       assert attempt.active == nil, "overlapping steps within an attempt"
-      assert [next | _] = attempt.remaining, "step started after all steps finished"
+      assert [next | _rest] = attempt.remaining, "step started after all steps finished"
       assert next == payload["testStepId"], "step started out of testCase order"
       %{attempt | active: next}
     end)

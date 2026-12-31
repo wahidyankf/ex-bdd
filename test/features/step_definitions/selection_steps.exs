@@ -7,7 +7,8 @@ defmodule SelectionCorpusSteps do
   end
 
   step "the selection runs only the tag {string}", %{args: [tag]} = context do
-    run = ExBdd.CorpusFixtures.run_only(context.selection_modules, tag)
+    tag_atom = String.to_existing_atom(tag)
+    run = ExBdd.CorpusFixtures.run_only(context.selection_modules, tag_atom)
     Map.put(context, :selection_run, run)
   end
 

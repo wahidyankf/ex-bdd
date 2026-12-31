@@ -7,7 +7,7 @@ defmodule ExBdd.Behavior.MarkdownTest do
   Messages stream carries the Markdown media type.
   """
 
-  use ExBdd.BehaviorCase
+  use ExBdd.BehaviorCase, async: false
   @moduletag :integration
 
   defmodule Steps do
@@ -181,13 +181,13 @@ defmodule ExBdd.Behavior.MarkdownTest do
 
     assert result.failures == 0
 
-    assert [%{"source" => source}] = for(%{"source" => _} = e <- result.messages, do: e)
+    assert [%{"source" => source}] = for(%{"source" => _source} = e <- result.messages, do: e)
     assert source["uri"] == file
     assert source["mediaType"] == "text/x.cucumber.gherkin+markdown"
     assert source["data"] =~ "# Feature: Media type"
 
     assert [%{"gherkinDocument" => document}] =
-             for(%{"gherkinDocument" => _} = e <- result.messages, do: e)
+             for(%{"gherkinDocument" => _document} = e <- result.messages, do: e)
 
     assert document["uri"] == file
   end

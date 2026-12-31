@@ -1,7 +1,8 @@
 defmodule ExBdd.Gherkin.ParserUnitTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{ParseError, Parser}
+  alias ExBdd.Gherkin.ParseError
+  alias ExBdd.Gherkin.Parser
 
   describe "parse/1" do
     test "a docstring delimiter where a step is expected is a parse error" do
@@ -67,9 +68,8 @@ defmodule ExBdd.Gherkin.ParserUnitTest do
   end
 
   describe "feature names, tags, and the Markdown extension" do
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/gherkin_parse.feature: parse reads the feature name, tags, and scenarios of a feature text
-    test "parse reads the feature name, tags, and scenarios of a feature text" do
+    # @scenario specs/behaviours/gherkin_parse.feature: parse reads a feature's name, tags, and scenarios
+    test "parse reads a feature's name, tags, and scenarios" do
       feature =
         Parser.parse("""
         @parsed

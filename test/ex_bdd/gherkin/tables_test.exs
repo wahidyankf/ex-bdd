@@ -1,7 +1,11 @@
 defmodule ExBdd.Gherkin.TablesTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{Examples, Feature, Parser, ScenarioOutline, Tables}
+  alias ExBdd.Gherkin.Examples
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.ScenarioOutline
+  alias ExBdd.Gherkin.Tables
 
   describe "cells/1" do
     test "returns no cells for a line without a pipe" do

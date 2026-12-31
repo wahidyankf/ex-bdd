@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.ParameterExpressionsTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/parameters.feature: Testing different parameter types
   test "{int}, {float}, and {string} arrive converted" do

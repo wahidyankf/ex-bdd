@@ -58,7 +58,7 @@ defmodule ExBdd.HooksTest do
       """
 
       # Should compile without error
-      assert [{DifferentTagsHooks, _}] = Code.compile_string(code)
+      assert [{DifferentTagsHooks, _bytecode}] = Code.compile_string(code)
     end
   end
 
@@ -66,8 +66,11 @@ defmodule ExBdd.HooksTest do
     # @scenario specs/behaviours/hook_execution_order.feature: A global before-scenario hook runs for every scenario
     test "filter_hooks returns global hooks and hooks matching tags" do
       defmodule FilterTestModule do
+        @spec global_hook(map()) :: {:ok, map()}
         def global_hook(context), do: {:ok, context}
+        @spec database_hook(map()) :: {:ok, map()}
         def database_hook(context), do: {:ok, context}
+        @spec special_hook(map()) :: {:ok, map()}
         def special_hook(context), do: {:ok, context}
       end
 
@@ -93,28 +96,28 @@ defmodule ExBdd.HooksTest do
     # @scenario specs/behaviours/hook_execution_order.feature: Named hooks of the same kind all run
     test "run_before_hooks runs the given hook steps in order, threading the context" do
       defmodule RunTestModule do
+        @spec hook_a(map()) :: {:ok, map()}
         def hook_a(context), do: {:ok, Map.put(context, :order, [:a])}
-        def hook_b(context), do: {:ok, Map.update!(context, :order, &(&1 ++ [:b]))}
+        @spec hook_b(map()) :: {:ok, map()}
+        def hook_b(context), do: {:ok, Map.update!(context, :order, &[:b | &1])}
       end
 
       # Tag selection happens when the test case is built (see
       # ExBdd.TestCaseTest); the hooks module runs what it is given
-      {:ok, result} =
-        ExBdd.Hooks.run_before_hooks(
-          hook_steps([{RunTestModule, :hook_a}, {RunTestModule, :hook_b}]),
-          %{}
-        )
+      steps = hook_steps([{RunTestModule, :hook_a}, {RunTestModule, :hook_b}])
+      {:ok, result} = ExBdd.Hooks.run_before_hooks(steps, %{})
 
-      assert result.order == [:a, :b]
+      assert Enum.reverse(result.order) == [:a, :b]
     end
 
     test "run_before_hooks accepts keyword list return values" do
       defmodule KeywordReturnModule do
+        @spec keyword_hook(map()) :: keyword()
         def keyword_hook(_context), do: [db_ready: true, cache: :warm]
       end
 
-      {:ok, result} =
-        ExBdd.Hooks.run_before_hooks(hook_steps([{KeywordReturnModule, :keyword_hook}]), %{})
+      steps = hook_steps([{KeywordReturnModule, :keyword_hook}])
+      {:ok, result} = ExBdd.Hooks.run_before_hooks(steps, %{})
 
       assert result.db_ready == true
       assert result.cache == :warm
@@ -122,11 +125,13 @@ defmodule ExBdd.HooksTest do
 
     test "run_before_hooks raises on invalid return values" do
       defmodule InvalidReturnModule do
+        @spec bad_hook(map()) :: term()
         def bad_hook(_context), do: :something_wrong
       end
 
       assert_raise RuntimeError, ~r/Invalid hook return value/, fn ->
-        ExBdd.Hooks.run_before_hooks(hook_steps([{InvalidReturnModule, :bad_hook}]), %{})
+        steps = hook_steps([{InvalidReturnModule, :bad_hook}])
+        ExBdd.Hooks.run_before_hooks(steps, %{})
       end
     end
   end
@@ -177,10 +182,14 @@ defmodule ExBdd.HooksTest do
   end
 
   defmodule OutcomeHooks do
+    @spec fail(map()) :: {:error, atom()}
     def fail(_context), do: {:error, :boom}
+    @spec skip(map()) :: {:skipped, String.t()}
     def skip(_context), do: {:skipped, "not today"}
+    @spec merge(map()) :: map()
     def merge(_context), do: %{merged: true}
 
+    @spec record(term()) :: :ok
     def record(context) do
       send(self(), {:ran, context})
       :ok
@@ -190,10 +199,12 @@ defmodule ExBdd.HooksTest do
   describe "named before_step and after_step hooks" do
     test "each hook records its type, optional tag, and name" do
       assert [
-               {:before_step, nil, "prep", {NamedStepHooks, _}},
-               {:before_step, "@wip", "tagged prep", {NamedStepHooks, _}},
-               {:after_step, nil, "tidy", {NamedStepHooks, _}},
-               {:after_step, "@slow", "tagged tidy", {NamedStepHooks, _}}
+               {:before_step, nil, "prep", {NamedStepHooks, :before_step_named_prep}},
+               {:before_step, "@wip", "tagged prep",
+                {NamedStepHooks, :before_step_named_tagged_prep}},
+               {:after_step, nil, "tidy", {NamedStepHooks, :after_step_named_tidy}},
+               {:after_step, "@slow", "tagged tidy",
+                {NamedStepHooks, :after_step_named_tagged_tidy}}
              ] = NamedStepHooks.__ex_bdd_hooks__()
     end
 

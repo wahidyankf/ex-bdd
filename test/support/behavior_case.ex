@@ -52,9 +52,9 @@ defmodule ExBdd.BehaviorCase do
 
   use ExUnit.CaseTemplate
 
-  alias ExBdd.Gherkin.Parser
-
   import ExUnit.CaptureIO
+
+  alias ExBdd.Gherkin.Parser
 
   using do
     quote do
@@ -84,15 +84,18 @@ defmodule ExBdd.BehaviorCase do
     synchronous and runs never overlap.
     """
 
+    @spec reset() :: term()
     def reset do
       case Agent.start(fn -> [] end, name: __MODULE__) do
         {:ok, _pid} -> :ok
-        {:error, {:already_started, _pid}} -> Agent.update(__MODULE__, fn _ -> [] end)
+        {:error, {:already_started, _pid}} -> Agent.update(__MODULE__, fn _state -> [] end)
       end
     end
 
+    @spec record(term()) :: :ok
     def record(event), do: Agent.update(__MODULE__, &[event | &1])
 
+    @spec events() :: term()
     def events, do: Agent.get(__MODULE__, &Enum.reverse/1)
   end
 
@@ -136,6 +139,7 @@ defmodule ExBdd.BehaviorCase do
     * `:messages` - the decoded message envelopes (only with `:messages`)
     * `:module` - the generated test module
   """
+  @spec run_feature(term(), term()) :: term()
   def run_feature(source, opts \\ []) do
     run_features([source], opts)
   end
@@ -149,10 +153,22 @@ defmodule ExBdd.BehaviorCase do
   unique generated paths. The result's `:module` is the first generated
   module; `:modules` carries all of them.
   """
+  @spec run_features(term(), term()) :: term()
   def run_features(sources, opts \\ []) when is_list(sources) do
-    step_modules = opts |> Keyword.get(:steps, []) |> List.wrap()
-    hook_modules = opts |> Keyword.get(:hooks, []) |> List.wrap()
-    parameter_type_modules = opts |> Keyword.get(:parameter_types, []) |> List.wrap()
+    step_modules =
+      opts
+      |> Keyword.get(:steps, [])
+      |> List.wrap()
+
+    hook_modules =
+      opts
+      |> Keyword.get(:hooks, [])
+      |> List.wrap()
+
+    parameter_type_modules =
+      opts
+      |> Keyword.get(:parameter_types, [])
+      |> List.wrap()
 
     registry = ExBdd.StepRegistry.new(step_modules, parameter_type_modules)
 
@@ -162,33 +178,42 @@ defmodule ExBdd.BehaviorCase do
     ExBdd.RunCoordinator.ensure_started()
     Collector.reset()
 
-    named_files = Keyword.get(opts, :files) || List.wrap(Keyword.get(opts, :file))
-
-    features =
-      sources
-      |> Enum.with_index()
-      |> Enum.map(fn {source, index} ->
-        file = Enum.at(named_files, index) || unique_feature_path()
-
-        source
-        |> Parser.parse(file)
-        |> Map.put(:file, file)
-        |> Map.put(:source, source)
-      end)
+    features = parse_sources(sources, named_files(opts))
 
     # The same shared compilation path compile_features!/1 uses: run-unique
     # pickle ids threaded across features, message sink configured when a
     # path is given
-    modules =
-      ExBdd.Compiler.compile_all!(
-        features,
-        registry,
-        hook_modules,
-        opts[:messages]
-      )
+    modules = ExBdd.Compiler.compile_all!(features, registry, hook_modules, opts[:messages])
 
     {result, output} = run_isolated(modules, Keyword.take(opts, [:seed]))
 
+    run_summary(result, output, modules, opts)
+  end
+
+  defp named_files(opts) do
+    Keyword.get(opts, :files) || file_option(opts)
+  end
+
+  defp file_option(opts) do
+    opts
+    |> Keyword.get(:file)
+    |> List.wrap()
+  end
+
+  defp parse_sources(sources, named_files) do
+    sources
+    |> Enum.with_index()
+    |> Enum.map(fn {source, index} ->
+      file = Enum.at(named_files, index) || unique_feature_path()
+
+      source
+      |> Parser.parse(file)
+      |> Map.put(:file, file)
+      |> Map.put(:source, source)
+    end)
+  end
+
+  defp run_summary(result, output, modules, opts) do
     %{
       total: result.total,
       failures: result.failures,
@@ -227,6 +252,7 @@ defmodule ExBdd.BehaviorCase do
   Returns `{result, output}`. Prefer `run_feature/2`; this is for tests
   that drive `ExBdd.Compiler.compile_features!/1` themselves.
   """
+  @spec run_isolated(term(), term()) :: term()
   def run_isolated(modules, opts \\ []) do
     config = ExUnit.configuration()
 
@@ -264,6 +290,7 @@ defmodule ExBdd.BehaviorCase do
   A unique synthetic `.feature.md` path, for passing as `:file` to
   `run_feature/2` so the source parses as Markdown with Gherkin.
   """
+  @spec unique_markdown_path() :: term()
   def unique_markdown_path do
     unique_feature_path() <> ".md"
   end
@@ -274,13 +301,16 @@ defmodule ExBdd.BehaviorCase do
   Defaults to the sample's eponymous feature file
   (`<sample>/<sample>.feature`); pass `file` for samples with several.
   """
+  @spec fixture(term(), term()) :: term()
   def fixture(sample, file \\ nil) do
     file = file || "#{sample}.feature"
-    File.read!(Path.join(["test/fixtures/cck", sample, file]))
+    path = Path.join(["test/fixtures/cck", sample, file])
+    File.read!(path)
   end
 
   @doc """
   Counts occurrences of `event` in a run's collected `:events`.
   """
+  @spec count(list(), term()) :: non_neg_integer()
   def count(events, event), do: Enum.count(events, &(&1 == event))
 end

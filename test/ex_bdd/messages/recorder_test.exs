@@ -113,7 +113,11 @@ defmodule ExBdd.Messages.RecorderTest do
     test "encodes as one JSON object per line", %{recorder: recorder} do
       {_replies, recorder} = record(recorder, [{:open_test_case, test_case()}])
 
-      lines = recorder |> Recorder.to_ndjson() |> IO.iodata_to_binary() |> String.split("\n")
+      lines =
+        recorder
+        |> Recorder.to_ndjson()
+        |> IO.iodata_to_binary()
+        |> String.split("\n")
 
       assert [~s({"meta":{}}), started, test_case, ""] = lines
       assert %{"testRunStarted" => %{"id" => "10"}} = JSON.decode!(started)
@@ -175,7 +179,7 @@ defmodule ExBdd.Messages.RecorderTest do
     test "are reported as the runner reports them", %{recorder: recorder} do
       {attempt, recorder} = open_attempt(recorder)
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [
           {:step_started, attempt, "12"},
           {:step_finished, attempt, "12", :passed, 1_500, nil},
@@ -183,12 +187,12 @@ defmodule ExBdd.Messages.RecorderTest do
           {:step_finished, attempt, "13", :failed, 2_000, "boom"}
         ])
 
-      assert [%{testStepId: "12"}, %{testStepId: "13"}] = payloads(recorder, :testStepStarted)
+      assert [%{testStepId: "12"}, %{testStepId: "13"}] = payloads(recorder_2, :testStepStarted)
 
       assert [
                %{testStepId: "12", testStepResult: %{status: "PASSED"}},
                %{testStepId: "13", testStepResult: %{status: "FAILED", message: "boom"}}
-             ] = payloads(recorder, :testStepFinished)
+             ] = payloads(recorder_2, :testStepFinished)
     end
   end
 
@@ -198,7 +202,7 @@ defmodule ExBdd.Messages.RecorderTest do
     } do
       {attempt, recorder} = open_attempt(recorder)
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [
           {:step_started, attempt, "12"},
           {:step_finished, attempt, "12", :passed, 0, nil},
@@ -207,7 +211,7 @@ defmodule ExBdd.Messages.RecorderTest do
           {:skip_unexecuted, attempt, :skipped}
         ])
 
-      assert step_statuses(recorder) == [
+      assert step_statuses(recorder_2) == [
                {"12", "PASSED"},
                {"13", "SKIPPED"},
                {"14", "SKIPPED"},
@@ -216,18 +220,18 @@ defmodule ExBdd.Messages.RecorderTest do
     end
 
     test "after a failed-ish stop, unmatched steps keep UNDEFINED and AMBIGUOUS", %{
-      recorder: recorder
+      recorder: recorder_2
     } do
-      {attempt, recorder} = open_attempt(recorder)
+      {attempt, recorder_3} = open_attempt(recorder_2)
 
-      {_replies, recorder} =
-        record(recorder, [
+      {_replies, recorder_4} =
+        record(recorder_3, [
           {:step_started, attempt, "12"},
           {:step_finished, attempt, "12", :failed, 0, "boom"},
           {:skip_unexecuted, attempt, :failedish}
         ])
 
-      assert step_statuses(recorder) == [
+      assert step_statuses(recorder_4) == [
                {"12", "FAILED"},
                {"13", "SKIPPED"},
                {"14", "UNDEFINED"},
@@ -235,10 +239,11 @@ defmodule ExBdd.Messages.RecorderTest do
              ]
     end
 
-    test "is a no-op for an attempt that is not open", %{recorder: recorder} do
-      {_replies, recorder} = record(recorder, [{:open_test_case, test_case()}])
+    test "is a no-op for an attempt that is not open", %{recorder: recorder_4} do
+      {_replies, recorder_5} = record(recorder_4, [{:open_test_case, test_case()}])
 
-      assert {:ok, ^recorder} = Recorder.record(recorder, {:skip_unexecuted, "99", :skipped}, 0)
+      assert {:ok, ^recorder_5} =
+               Recorder.record(recorder_5, {:skip_unexecuted, "99", :skipped}, 0)
     end
   end
 
@@ -249,14 +254,14 @@ defmodule ExBdd.Messages.RecorderTest do
       {attempt, recorder} = open_attempt(recorder)
 
       # A failing before hook: nothing else ran and :skip_unexecuted never came
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [
           {:step_started, attempt, "12"},
           {:step_finished, attempt, "12", :failed, 0, "boom"},
           {:close_attempt, attempt, true}
         ])
 
-      assert step_statuses(recorder) == [
+      assert step_statuses(recorder_2) == [
                {"12", "FAILED"},
                {"13", "SKIPPED"},
                {"14", "UNDEFINED"},
@@ -265,13 +270,13 @@ defmodule ExBdd.Messages.RecorderTest do
              ]
 
       assert [%{testCaseStartedId: ^attempt, willBeRetried: true}] =
-               payloads(recorder, :testCaseFinished)
+               payloads(recorder_2, :testCaseFinished)
     end
 
     test "doesn't report a step twice after :skip_unexecuted", %{recorder: recorder} do
       {attempt, recorder} = open_attempt(recorder)
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [
           {:skip_unexecuted, attempt, :skipped},
           {:step_started, attempt, "16"},
@@ -279,23 +284,34 @@ defmodule ExBdd.Messages.RecorderTest do
           {:close_attempt, attempt, false}
         ])
 
-      assert Enum.map(step_statuses(recorder), &elem(&1, 0)) == ["12", "13", "14", "15", "16"]
+      running_statuses =
+        recorder_2
+        |> step_statuses()
+        |> Enum.map(&elem(&1, 0))
+
+      assert running_statuses == [
+               "12",
+               "13",
+               "14",
+               "15",
+               "16"
+             ]
     end
 
     test "finishes a step that started but never finished as UNKNOWN", %{recorder: recorder} do
       {attempt, recorder} = open_attempt(recorder)
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [{:step_started, attempt, "12"}, {:close_attempt, attempt, false}])
 
-      assert [%{testStepId: "12"} | _skipped] = payloads(recorder, :testStepStarted)
-      assert length(payloads(recorder, :testStepStarted)) == 5
-      assert [{"12", "UNKNOWN"} | _skipped] = step_statuses(recorder)
+      assert [%{testStepId: "12"} | _skipped] = payloads(recorder_2, :testStepStarted)
+      assert length(payloads(recorder_2, :testStepStarted)) == 5
+      assert [{"12", "UNKNOWN"} | _skipped] = step_statuses(recorder_2)
     end
 
-    test "closing an attempt twice is a no-op", %{recorder: recorder} do
-      {attempt, recorder} = open_attempt(recorder)
-      {:ok, closed} = Recorder.record(recorder, {:close_attempt, attempt, false}, 0)
+    test "closing an attempt twice is a no-op", %{recorder: recorder_6} do
+      {attempt, recorder_7} = open_attempt(recorder_6)
+      {:ok, closed} = Recorder.record(recorder_7, {:close_attempt, attempt, false}, 0)
 
       assert {:ok, ^closed} = Recorder.record(closed, {:close_attempt, attempt, false}, 0)
     end
@@ -304,14 +320,20 @@ defmodule ExBdd.Messages.RecorderTest do
   describe "{:finish_run, test_cases_passed}" do
     test "closes attempts still open with every unrun step UNKNOWN", %{recorder: recorder} do
       {attempt, recorder} = open_attempt(recorder)
-      {_replies, recorder} = record(recorder, [{:finish_run, false}])
+      {_replies, recorder_2} = record(recorder, [{:finish_run, false}])
 
-      assert Enum.map(step_statuses(recorder), &elem(&1, 1)) == List.duplicate("UNKNOWN", 5)
+      unknown_statuses =
+        recorder_2
+        |> step_statuses()
+        |> Enum.map(&elem(&1, 1))
+
+      assert unknown_statuses ==
+               List.duplicate("UNKNOWN", 5)
 
       assert [%{testCaseStartedId: ^attempt, willBeRetried: false}] =
-               payloads(recorder, :testCaseFinished)
+               payloads(recorder_2, :testCaseFinished)
 
-      assert [%{success: false, testRunStartedId: "10"}] = payloads(recorder, :testRunFinished)
+      assert [%{success: false, testRunStartedId: "10"}] = payloads(recorder_2, :testRunFinished)
     end
 
     test "the run succeeds when every test case passed and no run hook failed", %{
@@ -325,10 +347,10 @@ defmodule ExBdd.Messages.RecorderTest do
     test "a failed run hook fails the run", %{recorder: recorder} do
       {[started_id], recorder} = record(recorder, [{:run_hook_started, @run_hook}])
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [{:run_hook_finished, started_id, :failed, 0}, {:finish_run, true}])
 
-      assert [%{success: false}] = payloads(recorder, :testRunFinished)
+      assert [%{success: false}] = payloads(recorder_2, :testRunFinished)
     end
   end
 
@@ -355,15 +377,21 @@ defmodule ExBdd.Messages.RecorderTest do
       {attempt, recorder} = open_attempt(recorder)
       attachment = %ExBdd.Attachment{body: "hi", media_type: "text/plain", encoding: :identity}
 
-      {_replies, recorder} =
+      {_replies, recorder_2} =
         record(recorder, [
           {:step_started, attempt, "12"},
           {:attachment, attachment, %{test_case_started_id: attempt, test_step_id: "12"}},
           {:step_finished, attempt, "12", :passed, 0, nil}
         ])
 
-      assert [%{testStepStarted: _}, %{attachment: payload}, %{testStepFinished: _}] =
-               recorder |> Recorder.envelopes() |> Enum.take(-3)
+      assert [
+               %{testStepStarted: _started},
+               %{attachment: payload},
+               %{testStepFinished: _finished}
+             ] =
+               recorder_2
+               |> Recorder.envelopes()
+               |> Enum.take(-3)
 
       assert %{body: "hi", testCaseStartedId: ^attempt, testStepId: "12"} = payload
     end
@@ -373,9 +401,9 @@ defmodule ExBdd.Messages.RecorderTest do
     test "is recorded without opening any tracking for that test case" do
       recorder = Recorder.new([], 1, %{}, %{})
 
-      {_reply, recorder} = Recorder.record(recorder, {:step_started, 99, 7}, 0)
+      {_reply, recorder_2} = Recorder.record(recorder, {:step_started, 99, 7}, 0)
 
-      assert %Recorder{attempts: attempts} = recorder
+      assert %Recorder{attempts: attempts} = recorder_2
       assert attempts == %{}
     end
   end

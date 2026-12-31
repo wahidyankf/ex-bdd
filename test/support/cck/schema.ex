@@ -9,10 +9,13 @@ defmodule ExBdd.CckSchema do
 
   @path "test/fixtures/messages/messages.schema.json"
   @external_resource @path
-  @schema @path |> File.read!() |> JSON.decode!()
+  @schema @path
+          |> File.read!()
+          |> JSON.decode!()
   @annotations ~w($schema $id $defs definitions description deprecated)
   @constraints ~w($ref type properties additionalProperties required items enum minimum maximum minItems)
 
+  @spec assert_valid(term()) :: term()
   def assert_valid(envelope) do
     assert is_map(envelope) and map_size(envelope) == 1,
            "envelope must contain exactly one message"
@@ -29,7 +32,7 @@ defmodule ExBdd.CckSchema do
         {target, document} = resolve(ref, document)
         validate(value, target, document, path)
 
-      _ ->
+      _other ->
         assert type?(value, schema["type"]), "#{path}: expected #{schema["type"]}"
         constraints(value, schema, document, path)
     end

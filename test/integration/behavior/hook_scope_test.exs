@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.HookScopeTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/hook_execution_order.feature: A global before-scenario hook runs for every scenario
   test "a global before-scenario hook runs for every scenario" do

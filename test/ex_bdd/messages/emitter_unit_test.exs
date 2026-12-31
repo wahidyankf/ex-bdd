@@ -2,8 +2,10 @@ defmodule ExBdd.Messages.EmitterUnitTest do
   # async: false: the coordinator is a named singleton, and every test resets it.
   use ExUnit.Case, async: false
 
-  alias ExBdd.Messages.{Emitter, Recorder}
-  alias ExBdd.{RunCoordinator, StepRegistry}
+  alias ExBdd.Messages.Emitter
+  alias ExBdd.Messages.Recorder
+  alias ExBdd.RunCoordinator
+  alias ExBdd.StepRegistry
   alias ExBdd.TestCase.HookStep
 
   defmodule ParamTypes do
@@ -14,6 +16,7 @@ defmodule ExBdd.Messages.EmitterUnitTest do
   end
 
   defmodule Hooks do
+    @spec setup(map()) :: term()
     def setup(_context), do: :ok
   end
 
@@ -34,8 +37,9 @@ defmodule ExBdd.Messages.EmitterUnitTest do
       registry = StepRegistry.new([])
 
       # Called through apply/3 so the deprecation doesn't warn at compile time
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      assert apply(Emitter, :configure, ["unused.ndjson", [], registry, [], %{}, 5]) == :ok
+      assert Function.capture(Emitter, :configure, 6).("unused.ndjson", [], registry, [], %{}, 5) ==
+               :ok
+
       assert Enum.any?(recorded_envelopes(), &match?(%{meta: _}, &1))
     end
   end
@@ -47,7 +51,7 @@ defmodule ExBdd.Messages.EmitterUnitTest do
 
       assert :ok = Emitter.configure("unused.ndjson", [], registry, hooks, 1)
 
-      assert [%{hook: hook}] = Enum.filter(recorded_envelopes(), &match?(%{hook: _}, &1))
+      assert [%{hook: hook}] = Enum.filter(recorded_envelopes(), &match?(%{hook: _hook}, &1))
       assert %{id: "1", type: "BEFORE_TEST_RUN", tagExpression: "@slow", name: "warm up"} = hook
       assert hook.sourceReference.uri =~ "emitter_unit_test.exs"
     end

@@ -1,7 +1,8 @@
 defmodule ExBdd.MessagesTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{Parser, Pickles}
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.Pickles
   alias ExBdd.Messages
 
   defmodule DefinitionSteps do
@@ -129,7 +130,9 @@ defmodule ExBdd.MessagesTest do
   describe "step_definition/2" do
     setup do
       [expression, regex] =
-        [DefinitionSteps] |> ExBdd.StepRegistry.new() |> ExBdd.StepRegistry.definitions()
+        [DefinitionSteps]
+        |> ExBdd.StepRegistry.new()
+        |> ExBdd.StepRegistry.definitions()
 
       %{expression: expression, regex: regex}
     end
@@ -160,16 +163,15 @@ defmodule ExBdd.MessagesTest do
   end
 
   describe "step_definition/3 (deprecated)" do
-    # Called through apply/3 so the deprecation doesn't warn at compile time
+    # Called through Function.capture/3 so the deprecation doesn't warn at compile time
     test "still builds envelopes from expression keys" do
       reference = %{uri: "test/steps.exs", location: %{line: 7}}
 
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      assert apply(Messages, :step_definition, [
+      assert Function.capture(Messages, :step_definition, 3).(
                "9",
                {:expression, "I have {int} cukes"},
                reference
-             ]) ==
+             ) ==
                %{
                  stepDefinition: %{
                    id: "9",
@@ -180,8 +182,12 @@ defmodule ExBdd.MessagesTest do
     end
 
     test "still builds envelopes from regex keys" do
-      # credo:disable-for-next-line Credo.Check.Refactor.Apply
-      envelope = apply(Messages, :step_definition, ["3", {:regex, {"^exactly (\\d+)$", ""}}, %{}])
+      envelope =
+        Function.capture(Messages, :step_definition, 3).(
+          "3",
+          {:regex, {"^exactly (\\d+)$", ""}},
+          %{}
+        )
 
       assert envelope.stepDefinition.pattern == %{
                source: "^exactly (\\d+)$",
@@ -303,7 +309,8 @@ defmodule ExBdd.MessagesTest do
     end
 
     test "includes the message only when present and clamps duration at zero" do
-      refute Map.has_key?(Messages.test_step_result(:passed, 100), :message)
+      passed_result = Messages.test_step_result(:passed, 100)
+      refute Map.has_key?(passed_result, :message)
 
       result = Messages.test_step_result(:failed, -5, "boom")
       assert result.message == "boom"
@@ -379,9 +386,20 @@ defmodule ExBdd.MessagesTest do
         assert map_size(decoded) == 1
       end
 
-      decoded = JSON.decode!(Messages.encode!(Messages.pickle(pickle)))
-      assert %{"pickle" => %{"astNodeIds" => [_], "steps" => [step]}} = decoded
-      assert %{"id" => _, "text" => "a step", "type" => "Context", "astNodeIds" => [_]} = step
+      decoded =
+        pickle
+        |> Messages.pickle()
+        |> Messages.encode!()
+        |> JSON.decode!()
+
+      assert %{"pickle" => %{"astNodeIds" => [_ast_node_id], "steps" => [step]}} = decoded
+
+      assert %{
+               "id" => _id,
+               "text" => "a step",
+               "type" => "Context",
+               "astNodeIds" => [_ast_node_id]
+             } = step
     end
   end
 

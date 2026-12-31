@@ -21,6 +21,7 @@ defmodule ExBdd.RunCoordinatorTest do
   end
 
   defmodule BeforeAllProbe do
+    @spec increment(map()) :: term()
     def increment(context) do
       count = Agent.get_and_update(__MODULE__.Counter, &{&1 + 1, &1 + 1})
       {:ok, Map.put(context, :count, count)}
@@ -29,6 +30,7 @@ defmodule ExBdd.RunCoordinatorTest do
     # The first time it runs, the run is reset (a new `compile_features!`,
     # e.g. under `mix test.watch`) while the hook is still executing, so
     # its result reaches the coordinator after the reset
+    @spec reset_run_mid_hook(map()) :: term()
     def reset_run_mid_hook(context) do
       {:ok, context} = increment(context)
       if context.count == 1, do: ExBdd.RunCoordinator.ensure_started()
@@ -39,7 +41,7 @@ defmodule ExBdd.RunCoordinatorTest do
   describe "before_all_context/1" do
     # @scenario specs/behaviours/global_hooks.feature: run-level context reaches every scenario
     test "executes before_all hooks once and caches the merged context" do
-      {:ok, _} = Agent.start(fn -> 0 end, name: BeforeAllProbe.Counter)
+      {:ok, _pid} = Agent.start(fn -> 0 end, name: BeforeAllProbe.Counter)
       on_exit(fn -> Agent.stop(BeforeAllProbe.Counter) end)
 
       RunCoordinator.ensure_started()
@@ -56,7 +58,7 @@ defmodule ExBdd.RunCoordinatorTest do
     end
 
     test "a result that arrives after the run was reset does not settle the new run" do
-      {:ok, _} = Agent.start(fn -> 0 end, name: BeforeAllProbe.Counter)
+      {:ok, _pid} = Agent.start(fn -> 0 end, name: BeforeAllProbe.Counter)
       on_exit(fn -> Agent.stop(BeforeAllProbe.Counter) end)
 
       RunCoordinator.ensure_started()
@@ -80,11 +82,13 @@ defmodule ExBdd.RunCoordinatorTest do
     defmodule AfterAllProbe do
       # run_after_all executes hooks in the calling process — the test
       # process here — so self() is the test pid
+      @spec record(map()) :: term()
       def record(context) do
         send(self(), {:after_all_ran, context.suite_result})
         :ok
       end
 
+      @spec explode(term()) :: term()
       def explode(_context), do: raise("cleanup went wrong")
     end
 
@@ -101,8 +105,7 @@ defmodule ExBdd.RunCoordinatorTest do
       refute_receive {:after_all_ran, _}
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/hook_outcomes.feature: An after_all that raises fails the run after every after_all hook ran
+    # @scenario specs/behaviours/hook_outcomes.feature: An after_all that raises fails the run after all hooks ran
     test "a raising after_all hook fails the run with its own error" do
       RunCoordinator.ensure_started()
       RunCoordinator.register_after_all([{:after_all, nil, nil, {AfterAllProbe, :explode}}])
@@ -114,16 +117,23 @@ defmodule ExBdd.RunCoordinatorTest do
   end
 
   defmodule HookResults do
+    @spec ok(map()) :: term()
     def ok(_context), do: :ok
+    @spec map(map()) :: term()
     def map(_context), do: %{from_map: 1}
+    @spec keyword(map()) :: term()
     def keyword(_context), do: [from_keyword: 2]
+    @spec failed(map()) :: term()
     def failed(_context), do: {:error, :boom}
+    @spec invalid(map()) :: term()
     def invalid(_context), do: :nope
+    @spec raised(term()) :: term()
     def raised(_context), do: raise("exploded")
   end
 
   defmodule BeforeAllPark do
     # Parks inside its before_all hook until the test kills the runner.
+    @spec park(map()) :: term()
     def park(_context) do
       send(:ex_bdd_run_coordinator_test, :parked)
 
@@ -134,6 +144,7 @@ defmodule ExBdd.RunCoordinatorTest do
   end
 
   defmodule AfterAllFailing do
+    @spec fail(map()) :: term()
     def fail(_context), do: {:error, :cleanup_failed}
   end
 
@@ -144,7 +155,7 @@ defmodule ExBdd.RunCoordinatorTest do
 
   defp await_waiters(attempts \\ 500) do
     case :sys.get_state(RunCoordinator) do
-      %{before_all: {:running, %{waiters: [_ | _]}}} ->
+      %{before_all: {:running, %{waiters: [_first | _rest]}}} ->
         :ok
 
       _not_yet when attempts > 0 ->
@@ -171,8 +182,7 @@ defmodule ExBdd.RunCoordinatorTest do
       assert {:ok, %{from_keyword: 2}} = before_all_result("keyword", :keyword)
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/hook_outcomes.feature: A before_all that returns an error fails every scenario in the run
+    # @scenario specs/behaviours/hook_outcomes.feature: A before_all that errors fails every scenario in the run
     test "a hook returning an error fails the run and names the hook" do
       assert {:error, message} = before_all_result("setup", :failed)
       assert message =~ "BeforeAll hook \"setup\" failed: :boom"

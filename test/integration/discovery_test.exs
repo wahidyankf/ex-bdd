@@ -1,10 +1,9 @@
 defmodule ExBdd.DiscoveryTest do
-  use ExUnit.Case
-  @moduletag :integration
-
+  use ExUnit.Case, async: false
   alias ExBdd.Discovery
   alias ExBdd.StepRegistry
   alias ExBdd.StepRegistry.Definition
+  @moduletag :integration
 
   describe "discover/1 with syntax errors" do
     test "propagates syntax errors during step discovery instead of silencing them" do
@@ -99,13 +98,17 @@ defmodule ExBdd.DiscoveryTest do
       temp_dir = Path.join(System.tmp_dir(), "multi_feature_#{:rand.uniform(10_000)}")
       File.mkdir_p!(temp_dir)
 
-      File.write!(Path.join(temp_dir, "first.feature"), """
+      first_feature_path = Path.join(temp_dir, "first.feature")
+
+      File.write!(first_feature_path, """
       Feature: First feature
         Scenario: First scenario
           Given a step
       """)
 
-      File.write!(Path.join(temp_dir, "second.feature"), """
+      second_feature_path = Path.join(temp_dir, "second.feature")
+
+      File.write!(second_feature_path, """
       Feature: Second feature
         Scenario: Second scenario
           Given another step
@@ -115,26 +118,34 @@ defmodule ExBdd.DiscoveryTest do
         result = Discovery.discover(features: [Path.join(temp_dir, "*.feature")], steps: [])
 
         assert length(result.features) == 2
-        names = Enum.map(result.features, & &1.name) |> Enum.sort()
+
+        names =
+          result.features
+          |> Enum.map(& &1.name)
+          |> Enum.sort()
+
         assert names == ["First feature", "Second feature"]
       after
         File.rm_rf(temp_dir)
       end
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/markdown_feature_files.feature: feature files written in Markdown are discovered and their scenarios run like plain ones
+    # @scenario specs/behaviours/markdown_feature_files.feature: Markdown features are found and run like plain ones
     test "discovers Markdown feature files alongside plain ones, each with its own parser" do
       temp_dir = Path.join(System.tmp_dir(), "md_feature_#{:rand.uniform(10_000)}")
       File.mkdir_p!(temp_dir)
 
-      File.write!(Path.join(temp_dir, "plain.feature"), """
+      plain_feature_path = Path.join(temp_dir, "plain.feature")
+
+      File.write!(plain_feature_path, """
       Feature: Plain feature
         Scenario: Plain scenario
           Given a step
       """)
 
-      File.write!(Path.join(temp_dir, "markdown.feature.md"), """
+      markdown_feature_md_path = Path.join(temp_dir, "markdown.feature.md")
+
+      File.write!(markdown_feature_md_path, """
       # Feature: Markdown feature
 
       Prose the Markdown parser ignores.
@@ -152,7 +163,11 @@ defmodule ExBdd.DiscoveryTest do
             steps: []
           )
 
-        names = Enum.map(result.features, & &1.name) |> Enum.sort()
+        names =
+          result.features
+          |> Enum.map(& &1.name)
+          |> Enum.sort()
+
         assert names == ["Markdown feature", "Plain feature"]
 
         markdown = Enum.find(result.features, &(&1.name == "Markdown feature"))
@@ -169,7 +184,9 @@ defmodule ExBdd.DiscoveryTest do
       step_dir = Path.join(temp_dir, "steps")
       File.mkdir_p!(step_dir)
 
-      File.write!(Path.join(step_dir, "my_steps.exs"), """
+      my_steps_exs_path = Path.join(step_dir, "my_steps.exs")
+
+      File.write!(my_steps_exs_path, """
       defmodule RegistryTestSteps#{:rand.uniform(10_000)} do
         use ExBdd.StepDefinition
 
@@ -200,7 +217,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "first_steps.exs"), """
+      first_steps_exs_path = Path.join(step_dir, "first_steps.exs")
+
+      File.write!(first_steps_exs_path, """
       defmodule FirstModuleSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -210,7 +229,9 @@ defmodule ExBdd.DiscoveryTest do
       end
       """)
 
-      File.write!(Path.join(step_dir, "second_steps.exs"), """
+      second_steps_exs_path = Path.join(step_dir, "second_steps.exs")
+
+      File.write!(second_steps_exs_path, """
       defmodule SecondModuleSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -224,8 +245,12 @@ defmodule ExBdd.DiscoveryTest do
         result = Discovery.discover(steps: [Path.join(step_dir, "*.exs")])
 
         assert length(result.step_modules) == 2
-        assert {:ok, _, []} = StepRegistry.match(result.step_registry, "step from first module")
-        assert {:ok, _, []} = StepRegistry.match(result.step_registry, "step from second module")
+
+        assert {:ok, _definition, []} =
+                 StepRegistry.match(result.step_registry, "step from first module")
+
+        assert {:ok, _definition, []} =
+                 StepRegistry.match(result.step_registry, "step from second module")
       after
         File.rm_rf(temp_dir)
       end
@@ -240,7 +265,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "a_steps.exs"), """
+      a_steps_exs_path = Path.join(step_dir, "a_steps.exs")
+
+      File.write!(a_steps_exs_path, """
       defmodule DuplicateASteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -250,7 +277,9 @@ defmodule ExBdd.DiscoveryTest do
       end
       """)
 
-      File.write!(Path.join(step_dir, "b_steps.exs"), """
+      b_steps_exs_path = Path.join(step_dir, "b_steps.exs")
+
+      File.write!(b_steps_exs_path, """
       defmodule DuplicateBSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -276,7 +305,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "a_steps.exs"), """
+      a_steps_exs_path = Path.join(step_dir, "a_steps.exs")
+
+      File.write!(a_steps_exs_path, """
       defmodule DuplicateRegexASteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -286,7 +317,9 @@ defmodule ExBdd.DiscoveryTest do
       end
       """)
 
-      File.write!(Path.join(step_dir, "b_steps.exs"), """
+      b_steps_exs_path = Path.join(step_dir, "b_steps.exs")
+
+      File.write!(b_steps_exs_path, """
       defmodule DuplicateRegexBSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -312,7 +345,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "first.exs"), """
+      first_exs_path = Path.join(step_dir, "first.exs")
+
+      File.write!(first_exs_path, """
       defmodule DupInfoFirst#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -322,7 +357,9 @@ defmodule ExBdd.DiscoveryTest do
       end
       """)
 
-      File.write!(Path.join(step_dir, "second.exs"), """
+      second_exs_path = Path.join(step_dir, "second.exs")
+
+      File.write!(second_exs_path, """
       defmodule DupInfoSecond#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -411,7 +448,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "steps.exs"), """
+      steps_exs_path = Path.join(step_dir, "steps.exs")
+
+      File.write!(steps_exs_path, """
       defmodule RediscoverSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -421,7 +460,9 @@ defmodule ExBdd.DiscoveryTest do
       end
       """)
 
-      File.write!(Path.join(support_dir, "hooks.exs"), """
+      hooks_exs_path = Path.join(support_dir, "hooks.exs")
+
+      File.write!(hooks_exs_path, """
       defmodule RediscoverHooks#{rand_suffix} do
         use ExBdd.Hooks
 
@@ -459,7 +500,9 @@ defmodule ExBdd.DiscoveryTest do
 
       rand_suffix = :rand.uniform(10_000)
 
-      File.write!(Path.join(step_dir, "steps.exs"), """
+      steps_exs_path = Path.join(step_dir, "steps.exs")
+
+      File.write!(steps_exs_path, """
       defmodule RespellSteps#{rand_suffix} do
         use ExBdd.StepDefinition
 
@@ -478,12 +521,13 @@ defmodule ExBdd.DiscoveryTest do
       # vs. absolute survives Path.wildcard (which normalizes "/./" away);
       # ExUnit's tmp_dir lives under the project root, so a relative
       # spelling exists
-      respelled_pattern = Path.join(Path.relative_to_cwd(step_dir), "*.exs")
+      relative_dir = Path.relative_to_cwd(step_dir)
+      respelled_pattern = Path.join(relative_dir, "*.exs")
       refute Path.type(respelled_pattern) == :absolute
       second = Discovery.discover([{:steps, [respelled_pattern]} | base_opts])
 
       assert second.step_modules == first.step_modules
-      assert {:ok, _, []} = StepRegistry.match(second.step_registry, "a respelled step")
+      assert {:ok, _definition, []} = StepRegistry.match(second.step_registry, "a respelled step")
     end
 
     @tag :tmp_dir
@@ -607,8 +651,10 @@ defmodule ExBdd.DiscoveryTest do
 
         assert [configured] = result.features
         assert configured.name == "Configured on disk"
-        assert Module.concat(["ExBdd", "Integration", "ConfiguredSteps"]) in result.step_modules
-        assert Module.concat(["ExBdd", "Integration", "ConfiguredHooks"]) in result.hook_modules
+
+        assert Module.safe_concat(["ExBdd", "Integration", "ConfiguredSteps"]) in result.step_modules
+
+        assert Module.safe_concat(["ExBdd", "Integration", "ConfiguredHooks"]) in result.hook_modules
       after
         Enum.each(previous, &restore_env/1)
         File.rm_rf(temp_dir)
