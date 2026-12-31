@@ -9,6 +9,7 @@ scan:
   exclude-directories:
     - .git
     - node_modules
+    - .venv
     - worktrees
     - local-tmp
     - deps
@@ -50,8 +51,7 @@ environment:
 policies:
   markdown:
     internal-link:
-      exclude-sources:
-        - "plans/done/**"
+      exclude-sources: []
     mermaid:
       authoring-rule: rendered
       node-label-graphemes: 32
@@ -59,10 +59,22 @@ policies:
       fill-colors: ["#0173B2", "#DE8F05", "#029E73", "#CA9161"]
       edge-colors: ["#0173B2", "#000000"]
       text-colors: ["#000000", "#FFFFFF"]
+    frontmatter:
+      surfaces:
+        - { glob: "**/*.md", require: [], forbid: [updated, created] }
+    heading-hierarchy:
+      surfaces:
+        - { glob: "**/*.md" }
+      single-h1: true
+      max-level-jump: 1
+    readme-index:
+      trees:
+        - { path: docs, require-direct-children: true }
+        - { path: scripts, require-direct-children: true }
+        - { path: specs, require-direct-children: true }
     naming:
       surfaces:
         - { glob: "docs/**/*.md", style: kebab-case }
-        - { glob: "plans/**/*.md", style: kebab-case }
       exempt: ["**/README.md"]
   governance:
     word-budget:
@@ -76,7 +88,6 @@ policies:
     directory-map:
       trees:
         - { path: docs }
-        - { path: plans }
   behaviour:
     # The framework's own behaviour corpus lives under specs/behaviours (D19, T8). Its step definitions and support
     # modules stay under test/features, where the discovery defaults already load them.
@@ -272,7 +283,7 @@ gates:
         executable: sh
         args:
           - literal: -c
-          - literal: umask 022; exec python3 -I -B scripts/test-ci-node-npm.py
+          - literal: umask 022; node --test scripts/retire-ci-node-npm.test.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -516,3 +527,190 @@ gates:
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+
+    - id: dialyzer
+      type: check
+      command:
+        executable: mix
+        args:
+          - literal: dialyzer
+      run-on:
+        pull-request:
+          reason: "C6: Dialyzer builds a PLT under _build/, which local hooks must not require."
+        main: {}
+
+    - id: hex-audit
+      type: check
+      command:
+        executable: mix
+        args:
+          - literal: hex.audit
+      run-on:
+        pull-request:
+          reason: "C6: hex.audit reads the Hex advisory data, which needs network access."
+        main: {}
+
+    - id: deps-audit
+      type: check
+      command:
+        executable: mix
+        args:
+          - literal: deps.audit
+      run-on:
+        pull-request:
+          reason: "C6: deps.audit reads the advisory database, which needs network access."
+        main: {}
+
+    - id: deps-unused
+      type: check
+      command:
+        executable: mix
+        args:
+          - literal: deps.unlock
+          - literal: --check-unused
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: check-package-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-package.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: the package regression builds the Hex tarball, which local hooks must not run."
+        main: {}
+
+    - id: release-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/test_release.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: shellcheck
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: scripts/check-shellcheck.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: shfmt
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: scripts/check-shfmt.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: shell-lint-tests
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: --test
+          - literal: scripts/lib/shell-lint.test.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: semgrep
+      type: check
+      command:
+        executable: uv
+        args:
+          - literal: run
+          - literal: --locked
+          - literal: semgrep
+          - literal: scan
+          - literal: --config
+          - literal: scripts/semgrep/rules
+          - literal: --error
+          - literal: --metrics=off
+          - literal: --disable-version-check
+          - literal: --disable-nosem
+          - literal: .
+      run-on:
+        pull-request:
+          reason: "C6: Semgrep runs from the locked Python tooling, which local hooks must not install."
+        main: {}
+
+    - id: semgrep-tests
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: --test
+          - literal: scripts/semgrep/rules.test.mjs
+      run-on:
+        pull-request:
+          reason: "C6: the Semgrep rule tests run semgrep --test from the locked Python tooling."
+        main: {}
+
+    - id: pip-audit
+      type: check
+      command:
+        executable: uv
+        args:
+          - literal: run
+          - literal: --locked
+          - literal: bash
+          - literal: scripts/check-pip-audit.sh
+      run-on:
+        pull-request:
+          reason: "C6: pip-audit reads the advisory database, which needs network access."
+        main: {}
+
+    - id: md-frontmatter
+      type: check
+      command:
+        executable: ./rhino
+        args:
+          - literal: md
+          - literal: frontmatter
+          - literal: validate
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: md-heading-hierarchy
+      type: check
+      command:
+        executable: ./rhino
+        args:
+          - literal: md
+          - literal: heading-hierarchy
+          - literal: validate
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
+    - id: readme-index
+      type: check
+      command:
+        executable: ./rhino
+        args:
+          - literal: md
+          - literal: readme-index
+          - literal: validate
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
