@@ -4,6 +4,7 @@ defmodule ExBdd.MixProject do
   @version "0.1.0"
   @description "ExBdd for Elixir: BDD testing framework with Gherkin syntax"
 
+  @spec project() :: keyword()
   def project do
     [
       app: :ex_bdd,
@@ -16,6 +17,7 @@ defmodule ExBdd.MixProject do
       description: @description,
       package: package(),
       docs: docs(),
+      dialyzer: dialyzer(),
       name: "ExBdd",
       # Ignore ExBdd feature files (not *_test.exs pattern)
       test_ignore_filters: [
@@ -33,12 +35,14 @@ defmodule ExBdd.MixProject do
     ]
   end
 
+  @spec cli() :: keyword()
   def cli do
     [
       preferred_envs: [
         "test.watch": :test,
         precommit: :test,
         "test:quick": :test,
+        "test:unit": :test,
         "test:integration": :test,
         "test:e2e": :test,
         validate: :test
@@ -47,6 +51,7 @@ defmodule ExBdd.MixProject do
   end
 
   # Run "mix help compile.app" to learn about applications.
+  @spec application() :: keyword()
   def application do
     [
       extra_applications: [:logger]
@@ -54,22 +59,29 @@ defmodule ExBdd.MixProject do
   end
 
   defp elixirc_paths(:test), do: ["lib", "test/support"]
-  defp elixirc_paths(_), do: ["lib"]
+  defp elixirc_paths(_env), do: ["lib"]
 
-  # Run "mix help deps" to learn about dependencies.
+  # Run "mix help deps" to learn about dependencies. Every version is pinned exactly; the lock file records the
+  # same versions, so an update is always a deliberate edit here.
+  @spec deps() :: [tuple()]
   defp deps do
     [
-      {:nimble_parsec, "~> 1.4"},
-      {:igniter, "~> 0.8.3", optional: true},
-      {:ex_doc, "~> 0.40.4", only: :dev, runtime: false},
-      {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
-      {:mix_test_watch, "~> 1.0", only: [:dev, :test], runtime: false}
+      {:nimble_parsec, "== 1.4.2"},
+      {:igniter, "== 0.8.4", optional: true},
+      {:ex_doc, "== 0.40.4", only: :dev, runtime: false},
+      {:credo, "== 1.7.19", only: [:dev, :test], runtime: false},
+      {:mix_test_watch, "== 1.4.0", only: [:dev, :test], runtime: false},
+      {:dialyxir, "== 1.4.9", only: [:dev, :test], runtime: false},
+      {:mix_audit, "== 2.1.5", only: [:dev, :test], runtime: false},
+      # Pinned here so the resolver cannot choose 2.14.0, which is younger than the seven-day release age floor.
+      {:yaml_elixir, "== 2.13.1", only: [:dev, :test], runtime: false}
     ]
   end
 
   # No source_url or repository link yet: this fork is independent of
   # upstream huddlz-hq/cucumber and has no published remote. Add them when
   # the fork gains canonical coordinates; never point them back at upstream.
+  @spec package() :: keyword()
   defp package do
     [
       maintainers: ["Micah Woods"],
@@ -79,6 +91,7 @@ defmodule ExBdd.MixProject do
     ]
   end
 
+  @spec docs() :: keyword()
   defp docs do
     [
       main: "getting-started",
@@ -99,6 +112,18 @@ defmodule ExBdd.MixProject do
     ]
   end
 
+  # Dialyzer runs on the shipped code. Its PLT lives under _build/, which Git ignores, and no ignore file exists.
+  @spec dialyzer() :: keyword()
+  defp dialyzer do
+    [
+      plt_local_path: "_build/dialyzer",
+      plt_core_path: "_build/dialyzer",
+      plt_add_apps: [:mix, :ex_unit],
+      flags: [:error_handling, :unmatched_returns, :extra_return, :missing_return]
+    ]
+  end
+
+  @spec aliases() :: keyword()
   defp aliases do
     [
       precommit: [
@@ -109,17 +134,27 @@ defmodule ExBdd.MixProject do
         "test --cover --exclude integration"
       ],
       "test:quick": [
-        "compile --warnings-as-errors",
-        "format --check-formatted",
-        "credo --strict",
-        "test --cover --exclude integration",
+        "typecheck",
+        "lint",
+        "test:unit",
         "test:behaviour:coverage"
       ],
+      typecheck: [
+        "compile --warnings-as-errors",
+        # Dialyzer runs in the dev environment, so test/support modules are not analysed as shipped code.
+        "cmd env MIX_ENV=dev mix dialyzer"
+      ],
+      lint: [
+        "format --check-formatted",
+        "credo --strict"
+      ],
+      "test:unit": ["test --cover --exclude integration"],
       "test:integration": ["test --include integration test/integration"],
       "test:e2e": ["test --include e2e test/e2e"],
       "test:behaviour:coverage": ["cmd ./rhino behaviour coverage validate"],
       validate: [
         "hex.audit",
+        "deps.audit",
         "compile --warnings-as-errors",
         "format --check-formatted",
         "credo --strict",
