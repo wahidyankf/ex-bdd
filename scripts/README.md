@@ -8,12 +8,15 @@ Repository tooling: the checks the gates run, the release helpers, and the Node 
 - [check-js-toolchain.test.mjs](check-js-toolchain.test.mjs): tests the JavaScript toolchain checker.
 - [check-markdown-line-length.sh](check-markdown-line-length.sh): enforces the 120-column Markdown line length.
 - [check-package.sh](check-package.sh): the Hex package check, which builds the tarball and lists its declared files.
-- [check-package.test.sh](check-package.test.sh): regression test for the Hex package check's lock handling.
+- [check-package.test.sh](check-package.test.sh): regression test for the Hex package check's lock handling and outside
+  links.
 - [check-pip-audit.sh](check-pip-audit.sh): audits every locked Python tooling dependency for known vulnerabilities.
 - [check-shellcheck.mjs](check-shellcheck.mjs): lints every tracked shell file with the pinned ShellCheck.
 - [check-shfmt.mjs](check-shfmt.mjs): checks every tracked shell file against the pinned shfmt.
 - [check-tracked-paths.sh](check-tracked-paths.sh): refuses a forbidden path anywhere in the Git index.
 - [check-tracked-paths.test.sh](check-tracked-paths.test.sh): tests the tracked-path guard against the declared policy.
+- [check-wrappers.test.sh](check-wrappers.test.sh): regression test for the pinned HIPPO and RHINO wrappers when stat or
+  a digest tool fails.
 - [format-staged.sh](format-staged.sh): formats only the paths that the gate selected.
 - [format-staged.test.sh](format-staged.test.sh): regression test for the staged-path formatter.
 - [lib/](lib/): the shared logic of the shell lint gates and its tests.

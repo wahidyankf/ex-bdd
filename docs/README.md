@@ -31,7 +31,7 @@ Each guide below covers one job:
 ## Project context
 
 The [README](../README.md) is the short front door, and [CHANGELOG.md](../CHANGELOG.md) records what each version holds.
-Contribution rules and the gates live in [AGENTS.md](../AGENTS.md); they govern changing the repository, not using it.
+Contribution rules and the gates live in `AGENTS.md`; they govern changing the repository, not using it.
 
 ex-bdd is one of the seven **`ose-projects`** repositories — the repositories
 [Open Sharia Enterprise](https://github.com/wahidyankf/ose-public) is built and maintained in. Each entry gives the

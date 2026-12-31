@@ -184,18 +184,19 @@ surfaces, scope, command, and test location, and the live checks. `./rhino gate 
 | `mermaid`               | pr, main | Mermaid diagram blocks                                                          |
 | `md-naming`             | pr, main | Markdown file names                                                             |
 | `directory-map`         | pr, main | the docs/ tree and its README indexes                                           |
-| `hex-package`           | pr, main | the built Hex tarball and its declared files                                    |
+| `hex-package`           | pr, main | the built Hex tarball, its declared files, and its docs/ links                  |
 | `public-safety-tests`   | pr, main | the public-safety scanner's regression cases                                    |
 | `tracked-paths-tests`   | pr       | the tracked-path guard's regression cases                                       |
 | `dialyzer`              | pr, main | the shipped Elixir code, through Dialyzer in the dev environment                |
 | `hex-audit`             | pr, main | locked Hex dependencies, against Hex advisories                                 |
 | `deps-audit`            | pr, main | locked Hex dependencies, against the Elixir advisory database                   |
 | `deps-unused`           | pr, main | mix.lock entries that no dependency uses                                        |
-| `check-package-tests`   | pr, main | the Hex package check's lock-drift regression                                   |
+| `check-package-tests`   | pr, main | the Hex package check's lock-drift and outside-link regressions                 |
 | `release-tests`         | pr, main | the release script, in temporary Git repositories                               |
 | `shellcheck`            | pr, main | every tracked shell file, with every ShellCheck check enabled                   |
 | `shfmt`                 | pr, main | every tracked shell file, against shfmt's formatting                            |
 | `shell-lint-tests`      | pr, main | the shell lint's own tests                                                      |
+| `wrapper-tests`         | pr, main | the pinned HIPPO and RHINO wrappers, with fake stat and digest tools            |
 | `semgrep`               | pr, main | the whole tree, against the local Semgrep rules                                 |
 | `semgrep-tests`         | pr, main | the local Semgrep rules, against their fixtures                                 |
 | `pip-audit`             | pr, main | the locked Python tooling, against advisories                                   |

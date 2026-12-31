@@ -10,9 +10,9 @@
 4. Run the preflight from a clean, up-to-date `main` checkout. If your usual checkout has work in progress,
    `git worktree add <dir> main` (then `git pull --ff-only` in it) gives a clean one without disturbing that work:
 
-```sh
-./scripts/release.sh <version> --check
-```
+   ```sh
+   ./scripts/release.sh <version> --check
+   ```
 
 `--check` runs all release validation without publishing, creating tags, or pushing. It requires network access for the
 dependency audit and remote tag lookup. Remove or commit untracked files first. Ignored build output is allowed, but

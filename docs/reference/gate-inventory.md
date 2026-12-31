@@ -1,7 +1,7 @@
 # Gate inventory
 
-[repo-config.yml](../../repo-config.yml) is the one gate registry. Each entry runs on the surfaces its `run-on` names.
-Run one entry alone with the pull-request range:
+`repo-config.yml` is the one gate registry. Each entry runs on the surfaces its `run-on` names. Run one entry alone with
+the pull-request range:
 
 ```text
 ./rhino gate run --surface pull-request --entry <id> --base <sha> --head <sha>
@@ -72,8 +72,9 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   location: the rhino Markdown checks; the policy is in repo-config.yml.
 - **`directory-map`** (pull-request, main; CI job documents; main job main-surface). Scope: the docs/ tree and its
   README indexes. Test location: the rhino governance checks; the policy is in repo-config.yml.
-- **`hex-package`** (pull-request, main; CI job hex-package; main job main-surface). Scope: the built Hex tarball and
-  its declared files. Test location: scripts/check-package.test.sh checks the lock; the package list is in mix.exs.
+- **`hex-package`** (pull-request, main; CI job hex-package; main job main-surface). Scope: the built Hex tarball, its
+  declared files, and the relative links of its docs/ pages. Test location: scripts/check-package.test.sh checks the
+  lock and an outside link; the package list is in mix.exs.
 - **`public-safety-tests`** (pull-request, main; CI job public-safety; main job main-surface). Scope: the public-safety
   scanner's regression cases. Test location: scripts/public-safety/tests/run.sh.
 - **`tracked-paths-tests`** (pull-request; CI job documents). Scope: the tracked-path guard's regression cases. Test
@@ -89,7 +90,7 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`deps-unused`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: mix.lock entries that no
   dependency uses. Test location: none in the repository; the Mix task reads mix.lock.
 - **`check-package-tests`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: the Hex package
-  check's lock-drift regression. Test location: scripts/check-package.test.sh.
+  check's lock-drift and outside-link regressions. Test location: scripts/check-package.test.sh.
 - **`release-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the release script, in
   temporary Git repositories. Test location: scripts/test_release.sh.
 - **`shellcheck`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked shell file, with
@@ -98,6 +99,9 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   shfmt's formatting. Test location: scripts/lib/shell-lint.test.mjs.
 - **`shell-lint-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the shell lint's own
   tests. Test location: scripts/lib/shell-lint.test.mjs.
+- **`wrapper-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the pinned HIPPO and RHINO
+  wrappers when stat or a digest tool fails, against a temporary cache and fake tools. Test location:
+  scripts/check-wrappers.test.sh.
 - **`semgrep`** (pull-request, main; CI job documents; main job main-surface). Scope: the whole tree, against the local
   Semgrep rules. Test location: scripts/semgrep/rules.test.mjs runs the rules against their fixtures.
 - **`semgrep-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the local Semgrep rules,
@@ -159,6 +163,7 @@ release-tests: bash scripts/test_release.sh
 shellcheck: node scripts/check-shellcheck.mjs
 shfmt: node scripts/check-shfmt.mjs
 shell-lint-tests: node --test scripts/lib/shell-lint.test.mjs
+wrapper-tests: bash scripts/check-wrappers.test.sh
 semgrep: uv run --locked semgrep scan --config scripts/semgrep/rules --error --metrics=off --disable-version-check \
   --disable-nosem .
 semgrep-tests: node --test scripts/semgrep/rules.test.mjs
@@ -171,7 +176,7 @@ readme-index: ./rhino md readme-index validate
 ## Live and network checks
 
 Each check below reads data from outside the repository. Its owner is the repository maintainer. A network outage is not
-a pass: rerun the check when the service returns, as [AGENTS.md](../../AGENTS.md) requires.
+a pass: rerun the check when the service returns, as `AGENTS.md` requires.
 
 - **`check_cck.exs`** (elixir-entries job, outside the registry). Scope: the pinned Compatibility Kit fixture revision,
   looked up on GitHub. Failure: the job fails and names the revision; a drift check against `main` is a separate
