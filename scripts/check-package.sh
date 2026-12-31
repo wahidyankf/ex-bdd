@@ -39,6 +39,8 @@ for member in metadata.config contents.tar.gz; do
 	fi
 done
 tar -xf "${tarball}" -C "${tmp}" contents.tar.gz
+mkdir -p "${tmp}/contents"
+tar -xzf "${tmp}/contents.tar.gz" -C "${tmp}/contents"
 listing="$(tar -tzf "${tmp}/contents.tar.gz")"
 for member in mix.exs README.md LICENSE CHANGELOG.md .formatter.exs lib/ex_bdd.ex docs/getting-started.md; do
 	if ! grep -Eq "(^|/)${member//\./\\.}$" <<<"${listing}"; then
@@ -46,5 +48,64 @@ for member in mix.exs README.md LICENSE CHANGELOG.md .formatter.exs lib/ex_bdd.e
 		exit 1
 	fi
 done
+
+# link_targets <file>: prints the target of each inline and reference link in a Markdown file.
+link_targets() {
+	{
+		grep -oE '\]\([^)[:space:]]+' "$1" | sed -e 's/^](//' || true
+		grep -oE '^[[:space:]]*\[[^]]+\]:[[:space:]]*[^[:space:]]+' "$1" | sed -E 's/^[[:space:]]*\[[^]]+\]:[[:space:]]*//' || true
+	}
+}
+
+# resolve_link <page-dir> <target>: prints the package path a relative target names, or nothing when the target climbs
+# above the package root. The path is normalized without touching the file system, so it works on any platform.
+resolve_link() {
+	local segment out='' escaped='' joined
+	joined="$1/$2"
+	while IFS= read -r segment; do
+		case "${segment}" in
+		'' | .) ;;
+		..)
+			case "${out}" in
+			*/*) out=${out%/*} ;;
+			'') escaped=yes ;;
+			*) out= ;;
+			esac
+			;;
+		*) out=${out:+${out}/}${segment} ;;
+		esac
+	done <<<"${joined//\//$'\n'}"
+	if [[ -z "${escaped}" ]]; then
+		printf '%s\n' "${out}"
+	fi
+	return 0
+}
+
+# A packaged docs page may link only to files the package carries. HexDocs renders each page from the tarball alone, so a
+# link that names a file outside it is a dead link there and in the tarball's own copy.
+docs_pages="$(grep -E '^docs/.*\.md$' <<<"${listing}" || true)"
+docs_failures=0
+while IFS= read -r page; do
+	[[ -n "${page}" ]] || continue
+	page_dir=${page%/*}
+	targets="$(link_targets "${tmp}/contents/${page}")"
+	while IFS= read -r target; do
+		[[ -n "${target}" ]] || continue
+		if [[ "${target}" =~ ^[A-Za-z][A-Za-z0-9+.-]*: ]] || [[ "${target}" == /* ]]; then
+			continue
+		fi
+		target=${target%%#*}
+		target=${target%%\?*}
+		[[ -n "${target}" ]] || continue
+		resolved="$(resolve_link "${page_dir}" "${target}")"
+		if [[ -z "${resolved}" ]] || [[ ! -e "${tmp}/contents/${resolved}" ]]; then
+			echo "check-package: ${page} links to ${target}, which ${tarball##*/} does not contain" >&2
+			docs_failures=$((docs_failures + 1))
+		fi
+	done <<<"${targets}"
+done <<<"${docs_pages}"
+if [[ "${docs_failures}" -ne 0 ]]; then
+	exit 1
+fi
 
 echo "check-package: ${tarball##*/} lists the declared files"
