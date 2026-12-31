@@ -10,4 +10,4 @@
 set -euo pipefail
 
 exec ./hippo run --class ephemeral --resource-tier light --disk-path . -- \
-  ./rhino gate run --surface commit-msg --message-file "$1"
+	./rhino gate run --surface commit-msg --message-file "$1"
