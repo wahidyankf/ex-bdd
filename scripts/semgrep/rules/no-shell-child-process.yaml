@@ -1,0 +1,12 @@
+rules:
+  - id: no-shell-child-process
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "exec and execSync run their command through a shell; pass a file and an argument list to execFile instead."
+    pattern-either:
+      - pattern: exec(...)
+      - pattern: execSync(...)
+      - pattern: child_process.exec(...)
+      - pattern: child_process.execSync(...)
+      - pattern: "spawn(..., {..., shell: true, ...})"
+      - pattern: "execFile(..., {..., shell: true, ...})"

@@ -1,0 +1,30 @@
+[project]
+name = "ex-bdd-tooling"
+version = "0.0.0"
+description = "Contributor tooling for ex-bdd: dependency audit and Semgrep checks. Nothing here is published."
+requires-python = "==3.14.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pip-audit==2.10.1", "semgrep==1.182.0"]
+
+[tool.uv]
+# Tools only: this project is never built or installed as a package.
+package = false
+# Pinned: the lock is resolved and read by this one uv release, and no dependency is younger than seven days.
+required-version = "==0.13.15"
+exclude-newer = "7 days"
+override-dependencies = [
+  "mcp==1.30.0",
+  "wcmatch==13.0.0",
+  "opentelemetry-api==1.45.2",
+  "opentelemetry-sdk==1.45.2",
+  "opentelemetry-exporter-otlp-proto-http==1.45.2",
+  "opentelemetry-exporter-otlp-proto-common==1.45.2",
+  "opentelemetry-proto==1.45.2",
+  "opentelemetry-semantic-conventions==0.66b2",
+  "opentelemetry-instrumentation==0.66b2",
+  "opentelemetry-instrumentation-requests==0.66b2",
+  "opentelemetry-instrumentation-threading==0.66b2",
+  "opentelemetry-util-http==0.66b2",
+]

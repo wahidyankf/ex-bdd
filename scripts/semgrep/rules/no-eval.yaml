@@ -1,0 +1,6 @@
+rules:
+  - id: no-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "eval runs a string as code; pass data to a function instead."
+    pattern: eval(...)
