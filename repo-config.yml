@@ -629,6 +629,17 @@ gates:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
 
+    - id: wrapper-tests
+      type: check
+      command:
+        executable: bash
+        args:
+          - literal: scripts/check-wrappers.test.sh
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+
     - id: semgrep
       type: check
       command:

@@ -77,6 +77,7 @@ jobs:
             --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests \
             --entry ci-node-npm-tests --entry format-staged-tests --entry shell-lint-tests \
             --entry shellcheck --entry shfmt --entry release-tests \
+            --entry wrapper-tests \
             --entry word-budget --entry internal-links --entry mermaid \
             --entry md-naming --entry md-frontmatter --entry md-heading-hierarchy --entry readme-index --entry directory-map \
             --entry repo-config --entry gate-registry --entry gate-wiring \

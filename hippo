@@ -180,6 +180,25 @@ file_modified_epoch() {
 	fi
 }
 
+# file_identity_or_fail <path>: like file_identity, but when the file cannot be read it fails with stat's own status,
+# so a caller that does not test it stops under errexit, as the base wrapper did.
+file_identity_or_fail() {
+	if [ "${goos}" = darwin ]; then
+		stat -f '%d:%i' "$1" 2>/dev/null
+	else
+		stat -c '%d:%i' "$1" 2>/dev/null
+	fi
+}
+
+# file_modified_epoch_or_fail <path>: like file_modified_epoch, with the same failure status as file_identity_or_fail.
+file_modified_epoch_or_fail() {
+	if [ "${goos}" = darwin ]; then
+		stat -f '%m' "$1" 2>/dev/null
+	else
+		stat -c '%Y' "$1" 2>/dev/null
+	fi
+}
+
 release_claim_record=
 install_owner_record=
 install_owner_record_digest=
@@ -449,11 +468,7 @@ acquire_install_lock() {
 	chmod 600 "${install_owner_record}"
 	printf '%s\n%s\n' "${install_owner_pid}" "${install_owner_identity}" >"${install_owner_record}"
 	install_owner_record_digest=$(hash_file "${install_owner_record}")
-	install_owner_file_identity=$(file_identity "${install_owner_record}")
-	if [ -z "${install_owner_file_identity}" ]; then
-		echo "hippo bootstrap cannot read its install-lock record" >&2
-		exit 125
-	fi
+	install_owner_file_identity=$(file_identity_or_fail "${install_owner_record}")
 
 	# A hard link publishes a complete immutable record atomically. Existing
 	# directory locks are interpreted only for compatibility with older wrappers.
@@ -518,7 +533,7 @@ prune_cache() {
 		if [ "${claimed}" = yes ]; then
 			continue
 		fi
-		modified=$(file_modified_epoch "${candidate_path}")
+		modified=$(file_modified_epoch_or_fail "${candidate_path}")
 		# Never date a release whose timestamp is unreadable, and never reclaim
 		# one used inside the idle window: it is still in service for some other
 		# repository even though no consumer happens to be running right now.
@@ -572,6 +587,10 @@ if [ "${cache_ok}" != yes ]; then
 		archive="${temporary_dir}/${asset}"
 		curl --fail --location --silent --show-error --retry 3 --output "${archive}" "${base_url}/${asset}"
 		archive_digest=$(hash_file "${archive}")
+		if [ -z "${archive_digest}" ]; then
+			echo "hippo SHA-256 of the fetched archive could not be computed" >&2
+			exit 125
+		fi
 		if [ "${archive_digest}" != "${checksum}" ]; then
 			echo "hippo release checksum mismatch" >&2
 			exit 125
@@ -588,7 +607,12 @@ if [ "${cache_ok}" != yes ]; then
 			echo "hippo release identity does not match its lock" >&2
 			exit 125
 		fi
-		hash_file "${temporary_dir}/hippo" >"${temporary_dir}/hippo.sha256"
+		installed_digest=$(hash_file "${temporary_dir}/hippo")
+		if [ -z "${installed_digest}" ]; then
+			echo "hippo SHA-256 of the installed binary could not be computed" >&2
+			exit 125
+		fi
+		printf '%s\n' "${installed_digest}" >"${temporary_dir}/hippo.sha256"
 		mkdir -p "${binary_dir}"
 		mv "${temporary_dir}/hippo" "${binary}.tmp.$$"
 		mv "${temporary_dir}/hippo.sha256" "${binary_digest}.tmp.$$"

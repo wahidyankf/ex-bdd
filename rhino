@@ -147,6 +147,7 @@ if [[ "${cache_ok}" != yes ]]; then
 	# Verify before extracting. Verifying afterwards tells you what you already
 	# unpacked.
 	actual=$(digest_of "${archive}")
+	[[ -n "${actual}" ]] || refuse "the SHA-256 of the fetched archive could not be computed"
 	[[ "${actual}" == "${digest}" ]] ||
 		refuse "the fetched archive does not match the pinned digest for ${target}"
 
@@ -167,6 +168,7 @@ if [[ "${cache_ok}" != yes ]]; then
 	cp "${staging}/rhino" "${published}"
 	chmod 0755 "${published}"
 	published_digest=$(digest_of "${published}")
+	[[ -n "${published_digest}" ]] || refuse "the SHA-256 of the installed RHINO could not be computed"
 	printf '%s\n' "${published_digest}" >"${stamp}.$$"
 	mv -f "${stamp}.$$" "${stamp}"
 	mv -f "${published}" "${binary}"
