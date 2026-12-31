@@ -91,6 +91,14 @@ leaves open are recorded here.
   matrix tests Elixir 1.18.0 on OTP 26, 1.19 on OTP 28, 1.20.5 on OTP 28, and 1.20.5 on OTP 29.2; the 1.20.5 and 29.2
   pair matches `.mise.toml`.
 
+- **Console notices.** `ExBdd.Notice` writes the skipped-scenario and retry notices with `IO.write/1`. Credo's
+  `Refactor.IoPuts` reports every `IO.puts/1` call, and these notices are the library's intended user-facing output, not
+  debug prints, so they go through this one module.
+- **Step `{atom}` parameter.** `ExBdd.Expression` creates an atom from the step text at run time, which is the
+  parameter's documented result. Step text comes from the developer's own feature files, and `String.to_existing_atom/1`
+  would reject an atom that no code has defined yet. Credo's `Warning.UnsafeToAtom` does not detect the
+  `{String, :to_atom, []}` parser-combinator form that the parameter uses, so the check does not see it.
+
 ## Ruleset
 
 The `main` ruleset (GitHub id 26107648) was read back on 2026-11-27. It is active, targets the default branch
