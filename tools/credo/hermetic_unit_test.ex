@@ -23,6 +23,113 @@ defmodule Tools.Credo.HermeticUnitTest do
       """
     ]
 
+  alias Tools.Credo.HermeticUnitTest.Banned
+
+  @impl Credo.Check
+  def run(%SourceFile{} = source_file, params) do
+    ctx = Context.build(source_file, params, __MODULE__)
+
+    source_file
+    |> SourceFile.ast()
+    |> violations()
+    |> Enum.map(fn {line_no, trigger} -> issue_for(ctx, line_no, trigger) end)
+  end
+
+  @doc false
+  # The pure core: the line and the called API (module and function, never its arguments) of each impure call in an AST.
+  @spec violations(Macro.t()) :: [{pos_integer() | nil, String.t()}]
+  def violations(ast) do
+    ast
+    |> Credo.Code.prewalk(&collect/2, [])
+    |> Enum.reverse()
+  end
+
+  @doc false
+  @spec message(String.t()) :: String.t()
+  def message(trigger) do
+    "Unit tests must not call #{trigger}. Inject the dependency, or move the test to test/integration/."
+  end
+
+  defp collect({{:., meta, [module_ast, function]}, _call_meta, args} = ast, acc)
+       when is_atom(function) and is_list(args) do
+    case banned_name(module_ast, function) do
+      nil -> {ast, acc}
+      name -> {ast, [{meta[:line], name} | acc]}
+    end
+  end
+
+  defp collect(ast, acc), do: {ast, acc}
+
+  defp banned_name(module_ast, function) do
+    with module when is_atom(module) <- Banned.resolve(module_ast),
+         true <- Banned.banned?(module, function) do
+      "#{inspect(module)}.#{function}"
+    else
+      _not_banned -> nil
+    end
+  end
+
+  defp issue_for(ctx, line_no, trigger) do
+    format_issue(ctx, message: message(trigger), trigger: trigger, line_no: line_no)
+  end
+end
+
+defmodule Tools.Credo.HermeticUnitTest.Banned do
+  @moduledoc false
+
+  alias Tools.Credo.HermeticUnitTest.BannedClock
+  alias Tools.Credo.HermeticUnitTest.BannedMachine
+
+  @doc false
+  @spec resolve(Macro.t()) :: module() | nil
+  def resolve({:__aliases__, _meta, parts}) when is_list(parts) do
+    if Enum.all?(parts, &is_atom/1), do: safe_module(parts)
+  end
+
+  def resolve(module) when is_atom(module), do: module
+  def resolve(_unresolved), do: nil
+
+  # A module whose atom does not exist yet cannot be one of the banned modules, so it resolves to nil.
+  defp safe_module(parts) do
+    Module.safe_concat(parts)
+  rescue
+    ArgumentError -> nil
+  end
+
+  @spec banned?(module(), atom()) :: boolean()
+  def banned?(module, function) do
+    BannedClock.banned?(module, function) or BannedMachine.banned?(module, function)
+  end
+end
+
+defmodule Tools.Credo.HermeticUnitTest.BannedClock do
+  @moduledoc false
+
+  # Clock, sleep, and timer calls: a unit test must not read the time or wait for it.
+  @banned_functions [
+    {DateTime, :utc_now},
+    {DateTime, :now},
+    {NaiveDateTime, :utc_now},
+    {NaiveDateTime, :local_now},
+    {Date, :utc_today},
+    {Time, :utc_now},
+    {Process, :sleep},
+    {:timer, :sleep},
+    {:timer, :send_after},
+    {:timer, :apply_after},
+    {:timer, :send_interval},
+    {:timer, :apply_interval},
+    {:erlang, :monotonic_time},
+    {:erlang, :system_time}
+  ]
+
+  @spec banned?(module(), atom()) :: boolean()
+  def banned?(module, function), do: {module, function} in @banned_functions
+end
+
+defmodule Tools.Credo.HermeticUnitTest.BannedMachine do
+  @moduledoc false
+
   # Modules whose every function touches the machine.
   @banned_modules [File, System, Port]
 
@@ -40,15 +147,8 @@ defmodule Tools.Credo.HermeticUnitTest do
     :inet
   ]
 
-  # Individual functions that read a clock, sleep, reach the file system or environment, or load code.
+  # Individual functions that reach the file system or environment, or load code.
   @banned_functions [
-    {DateTime, :utc_now},
-    {DateTime, :now},
-    {NaiveDateTime, :utc_now},
-    {NaiveDateTime, :local_now},
-    {Date, :utc_today},
-    {Time, :utc_now},
-    {Process, :sleep},
     {Path, :wildcard},
     {Application, :get_env},
     {Application, :fetch_env},
@@ -56,71 +156,12 @@ defmodule Tools.Credo.HermeticUnitTest do
     {Application, :get_all_env},
     {Code, :require_file},
     {Code, :eval_file},
-    {Code, :compile_file},
-    {:timer, :sleep},
-    {:timer, :send_after},
-    {:timer, :apply_after},
-    {:timer, :send_interval},
-    {:timer, :apply_interval},
-    {:erlang, :monotonic_time},
-    {:erlang, :system_time}
+    {Code, :compile_file}
   ]
 
-  @impl true
-  def run(%SourceFile{} = source_file, params) do
-    ctx = Context.build(source_file, params, __MODULE__)
-
-    source_file
-    |> SourceFile.ast()
-    |> violations()
-    |> Enum.map(fn {line_no, trigger} -> issue_for(ctx, line_no, trigger) end)
-  end
-
-  @doc false
-  # The pure core: the line and the called API (module and function, never its arguments) of each impure call in an AST.
-  def violations(ast) do
-    ast
-    |> Credo.Code.prewalk(&collect/2, [])
-    |> Enum.reverse()
-  end
-
-  @doc false
-  def message(trigger) do
-    "Unit tests must not call #{trigger}. Inject the dependency, or move the test to test/integration/."
-  end
-
-  defp collect({{:., meta, [module_ast, function]}, _, args} = ast, acc)
-       when is_atom(function) and is_list(args) do
-    case banned_name(module_ast, function) do
-      nil -> {ast, acc}
-      name -> {ast, [{meta[:line], name} | acc]}
-    end
-  end
-
-  defp collect(ast, acc), do: {ast, acc}
-
-  defp banned_name(module_ast, function) do
-    with module when is_atom(module) <- resolve(module_ast),
-         true <- banned?(module, function) do
-      "#{inspect(module)}.#{function}"
-    else
-      _ -> nil
-    end
-  end
-
-  defp resolve({:__aliases__, _, parts}) when is_list(parts) do
-    if Enum.all?(parts, &is_atom/1), do: Module.concat(parts)
-  end
-
-  defp resolve(module) when is_atom(module), do: module
-  defp resolve(_), do: nil
-
-  defp banned?(module, function) do
+  @spec banned?(module(), atom()) :: boolean()
+  def banned?(module, function) do
     module in @banned_modules or module in @banned_erlang_modules or
       {module, function} in @banned_functions
-  end
-
-  defp issue_for(ctx, line_no, trigger) do
-    format_issue(ctx, message: message(trigger), trigger: trigger, line_no: line_no)
   end
 end

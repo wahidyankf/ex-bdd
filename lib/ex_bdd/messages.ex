@@ -64,13 +64,10 @@ defmodule ExBdd.Messages do
   further per-sample divergences.
   """
 
-  alias ExBdd.Gherkin.{Markdown, Pickles}
-
-  @gherkin_media_type "text/x.cucumber.gherkin+plain"
-  @markdown_media_type "text/x.cucumber.gherkin+markdown"
-
-  # Validated against the pinned upstream schema in test/fixtures/messages/.
-  @protocol_version "34.2.1"
+  alias ExBdd.Messages.Definitions
+  alias ExBdd.Messages.Documents
+  alias ExBdd.Messages.Meta
+  alias ExBdd.Messages.RunTime
 
   @typedoc "A single-key envelope map, e.g. `%{pickle: %{...}}`."
   @type envelope :: %{required(atom()) => map()}
@@ -82,17 +79,7 @@ defmodule ExBdd.Messages do
   (`.feature.md`) get the MDG media type, everything else plain Gherkin.
   """
   @spec source(String.t(), String.t()) :: envelope()
-  def source(uri, data) do
-    %{source: %{uri: uri, data: data, mediaType: media_type(uri)}}
-  end
-
-  defp media_type(uri) do
-    if Markdown.markdown_path?(uri) do
-      @markdown_media_type
-    else
-      @gherkin_media_type
-    end
-  end
+  defdelegate source(uri, data), to: ExBdd.Messages.Documents
 
   @doc """
   Builds a `gherkinDocument` envelope from a compiled feature node.
@@ -102,27 +89,14 @@ defmodule ExBdd.Messages do
   """
   @spec gherkin_document(String.t(), map(), [map()]) :: envelope()
   def gherkin_document(uri, feature_node, comments \\ []) do
-    %{gherkinDocument: %{uri: uri, feature: feature_node, comments: comments}}
+    Documents.gherkin_document(uri, feature_node, comments)
   end
 
   @doc """
   Builds a `pickle` envelope from a `ExBdd.Gherkin.Pickle`.
   """
-  @spec pickle(ExBdd.Gherkin.Pickle.t()) :: envelope()
-  def pickle(%ExBdd.Gherkin.Pickle{} = pickle) do
-    %{
-      pickle: %{
-        id: pickle.id,
-        uri: pickle.uri,
-        name: pickle.name,
-        language: pickle.language,
-        location: Pickles.location(pickle.line),
-        astNodeIds: pickle.ast_node_ids,
-        tags: Enum.map(pickle.tags, &%{name: &1.name, astNodeId: &1.ast_node_id}),
-        steps: Enum.map(pickle.steps, &pickle_step/1)
-      }
-    }
-  end
+  @spec pickle(Documents.pickle_input()) :: envelope()
+  defdelegate pickle(pickle), to: ExBdd.Messages.Documents
 
   @doc """
   Encodes an envelope as one NDJSON line (no trailing newline).
@@ -145,17 +119,7 @@ defmodule ExBdd.Messages do
   """
   @spec meta(String.t(), {atom(), atom()}) :: envelope()
   def meta(runtime_version \\ System.version(), os_type \\ :os.type()) do
-    {_family, os_name} = os_type
-
-    %{
-      meta: %{
-        protocolVersion: @protocol_version,
-        implementation: %{name: "ex-bdd", version: implementation_version()},
-        runtime: %{name: "Elixir", version: runtime_version},
-        os: %{name: to_string(os_name)},
-        cpu: %{name: cpu_name()}
-      }
-    }
+    Meta.build(runtime_version, os_type)
   end
 
   @doc """
@@ -164,21 +128,8 @@ defmodule ExBdd.Messages do
   The source reference points at the definition's file (relative to the
   working directory) and line.
   """
-  @spec step_definition(String.t(), ExBdd.StepRegistry.Definition.t()) :: envelope()
-  def step_definition(id, %ExBdd.StepRegistry.Definition{} = definition) do
-    type =
-      case definition.kind do
-        :expression -> "CUCUMBER_EXPRESSION"
-        :regex -> "REGULAR_EXPRESSION"
-      end
-
-    source_reference = %{
-      uri: Path.relative_to_cwd(definition.file),
-      location: %{line: definition.line}
-    }
-
-    step_definition_envelope(id, definition.source, type, source_reference)
-  end
+  @spec step_definition(String.t(), Definitions.definition()) :: envelope()
+  defdelegate step_definition(id, definition), to: ExBdd.Messages.Definitions
 
   @doc """
   Builds a `stepDefinition` envelope from a pattern key and a source reference.
@@ -197,23 +148,7 @@ defmodule ExBdd.Messages do
           {:expression, String.t()} | {:regex, {String.t(), term()}},
           map()
         ) :: envelope()
-  def step_definition(id, {:expression, source}, source_reference) do
-    step_definition_envelope(id, source, "CUCUMBER_EXPRESSION", source_reference)
-  end
-
-  def step_definition(id, {:regex, {source, _opts}}, source_reference) do
-    step_definition_envelope(id, source, "REGULAR_EXPRESSION", source_reference)
-  end
-
-  defp step_definition_envelope(id, source, type, source_reference) do
-    %{
-      stepDefinition: %{
-        id: id,
-        pattern: %{source: source, type: type},
-        sourceReference: source_reference
-      }
-    }
-  end
+  defdelegate step_definition(id, kind, source_reference), to: ExBdd.Messages.Definitions
 
   @doc """
   Builds a `parameterType` envelope from a custom parameter type definition.
@@ -225,48 +160,22 @@ defmodule ExBdd.Messages do
           required(:regexp) => Regex.t()
         }) ::
           envelope()
-  def parameter_type(id, %{name: name, regexp: regexp}) do
-    %{
-      parameterType: %{
-        id: id,
-        name: name,
-        regularExpressions: [Regex.source(regexp)],
-        preferForRegularExpressionMatch: false,
-        useForSnippets: true
-      }
-    }
-  end
+  defdelegate parameter_type(id, definition), to: ExBdd.Messages.Definitions
 
   @doc """
   Builds a `hook` envelope.
 
   `type` is a `ExBdd.Hooks` hook kind; `tag` and `name` may be nil.
   """
-  @spec hook(String.t(), ExBdd.Hooks.hook_type(), String.t() | nil, String.t() | nil, map()) ::
+  @spec hook(String.t(), Definitions.hook_kind(), String.t() | nil, String.t() | nil, map()) ::
           envelope()
-  def hook(id, type, tag, name, source_reference) do
-    payload =
-      %{id: id, type: hook_type(type), sourceReference: source_reference}
-      |> put_present(:name, name)
-      |> put_present(:tagExpression, tag)
-
-    %{hook: payload}
-  end
-
-  defp hook_type(:before_all), do: "BEFORE_TEST_RUN"
-  defp hook_type(:after_all), do: "AFTER_TEST_RUN"
-  defp hook_type(:before_scenario), do: "BEFORE_TEST_CASE"
-  defp hook_type(:after_scenario), do: "AFTER_TEST_CASE"
-  defp hook_type(:before_step), do: "BEFORE_TEST_STEP"
-  defp hook_type(:after_step), do: "AFTER_TEST_STEP"
+  defdelegate hook(id, type, tag, name, source_reference), to: ExBdd.Messages.Definitions
 
   @doc """
   Builds a `testRunStarted` envelope.
   """
   @spec test_run_started(String.t(), instant()) :: envelope()
-  def test_run_started(id, timestamp) do
-    %{testRunStarted: %{id: id, timestamp: timestamp}}
-  end
+  defdelegate test_run_started(id, timestamp), to: RunTime
 
   @doc """
   Builds a `testRunFinished` envelope.
@@ -274,13 +183,7 @@ defmodule ExBdd.Messages do
   `success` is false when any scenario failed.
   """
   @spec test_run_finished(boolean(), instant(), String.t() | nil) :: envelope()
-  def test_run_finished(success, timestamp, test_run_started_id) do
-    payload =
-      %{success: success, timestamp: timestamp}
-      |> put_present(:testRunStartedId, test_run_started_id)
-
-    %{testRunFinished: payload}
-  end
+  defdelegate test_run_finished(success, timestamp, test_run_started_id), to: RunTime
 
   @doc """
   Builds a `testRunHookStarted` envelope.
@@ -289,28 +192,13 @@ defmodule ExBdd.Messages do
   """
   @spec test_run_hook_started(String.t(), String.t() | nil, String.t() | nil, instant()) ::
           envelope()
-  def test_run_hook_started(id, test_run_started_id, hook_id, timestamp) do
-    payload =
-      %{id: id, timestamp: timestamp}
-      |> put_present(:testRunStartedId, test_run_started_id)
-      |> put_present(:hookId, hook_id)
-
-    %{testRunHookStarted: payload}
-  end
+  defdelegate test_run_hook_started(id, test_run_started_id, hook_id, timestamp), to: RunTime
 
   @doc """
   Builds a `testRunHookFinished` envelope.
   """
   @spec test_run_hook_finished(String.t(), map(), instant()) :: envelope()
-  def test_run_hook_finished(test_run_hook_started_id, result, timestamp) do
-    %{
-      testRunHookFinished: %{
-        testRunHookStartedId: test_run_hook_started_id,
-        result: result,
-        timestamp: timestamp
-      }
-    }
-  end
+  defdelegate test_run_hook_finished(test_run_hook_started_id, result, timestamp), to: RunTime
 
   @doc """
   Builds a `testCase` envelope binding a pickle to its executable test steps.
@@ -320,13 +208,7 @@ defmodule ExBdd.Messages do
   scenario-hook step (`%{id: ..., hookId: ...}`), in execution order.
   """
   @spec test_case(String.t(), String.t(), [map()], String.t() | nil) :: envelope()
-  def test_case(id, pickle_id, test_steps, test_run_started_id) do
-    payload =
-      %{id: id, pickleId: pickle_id, testSteps: test_steps}
-      |> put_present(:testRunStartedId, test_run_started_id)
-
-    %{testCase: payload}
-  end
+  defdelegate test_case(id, pickle_id, test_steps, test_run_started_id), to: RunTime
 
   @doc """
   Builds a `testCaseStarted` envelope.
@@ -334,25 +216,13 @@ defmodule ExBdd.Messages do
   `attempt` is 0-based; retries increment it.
   """
   @spec test_case_started(String.t(), String.t(), non_neg_integer(), instant()) :: envelope()
-  def test_case_started(id, test_case_id, attempt, timestamp) do
-    %{
-      testCaseStarted: %{id: id, testCaseId: test_case_id, attempt: attempt, timestamp: timestamp}
-    }
-  end
+  defdelegate test_case_started(id, test_case_id, attempt, timestamp), to: RunTime
 
   @doc """
   Builds a `testStepStarted` envelope.
   """
   @spec test_step_started(String.t(), String.t(), instant()) :: envelope()
-  def test_step_started(test_case_started_id, test_step_id, timestamp) do
-    %{
-      testStepStarted: %{
-        testCaseStartedId: test_case_started_id,
-        testStepId: test_step_id,
-        timestamp: timestamp
-      }
-    }
-  end
+  defdelegate test_step_started(test_case_started_id, test_step_id, timestamp), to: RunTime
 
   @doc """
   Builds a `testStepFinished` envelope.
@@ -360,16 +230,8 @@ defmodule ExBdd.Messages do
   Build `result` with `test_step_result/3`.
   """
   @spec test_step_finished(String.t(), String.t(), map(), instant()) :: envelope()
-  def test_step_finished(test_case_started_id, test_step_id, result, timestamp) do
-    %{
-      testStepFinished: %{
-        testCaseStartedId: test_case_started_id,
-        testStepId: test_step_id,
-        testStepResult: result,
-        timestamp: timestamp
-      }
-    }
-  end
+  defdelegate test_step_finished(test_case_started_id, test_step_id, result, timestamp),
+    to: RunTime
 
   @doc """
   Builds a `TestStepResult` payload.
@@ -377,10 +239,7 @@ defmodule ExBdd.Messages do
   Used by `test_step_finished/4` and `test_run_hook_finished/3`.
   """
   @spec test_step_result(status(), non_neg_integer(), String.t() | nil) :: map()
-  def test_step_result(status, duration_ns, message \\ nil) do
-    %{status: status_string(status), duration: duration(duration_ns)}
-    |> put_present(:message, message)
-  end
+  defdelegate test_step_result(status, duration_ns, message \\ nil), to: RunTime
 
   @doc """
   Builds a `testCaseFinished` envelope.
@@ -388,15 +247,7 @@ defmodule ExBdd.Messages do
   `will_be_retried` marks a failed attempt that a retry follows.
   """
   @spec test_case_finished(String.t(), instant(), boolean()) :: envelope()
-  def test_case_finished(test_case_started_id, timestamp, will_be_retried) do
-    %{
-      testCaseFinished: %{
-        testCaseStartedId: test_case_started_id,
-        timestamp: timestamp,
-        willBeRetried: will_be_retried
-      }
-    }
-  end
+  defdelegate test_case_finished(test_case_started_id, timestamp, will_be_retried), to: RunTime
 
   @doc """
   Builds an `attachment` envelope from a `ExBdd.Attachment`.
@@ -424,34 +275,14 @@ defmodule ExBdd.Messages do
       #      }
       #    }
   """
-  @spec attachment(ExBdd.Attachment.t(), map() | nil) :: envelope()
-  def attachment(%ExBdd.Attachment{} = attachment, ref) do
-    ref = ref || %{}
-
-    payload =
-      %{
-        body: attachment.body,
-        mediaType: attachment.media_type,
-        contentEncoding: content_encoding(attachment.encoding)
-      }
-      |> put_present(:fileName, attachment.filename)
-      |> put_present(:testCaseStartedId, ref[:test_case_started_id])
-      |> put_present(:testStepId, ref[:test_step_id])
-      |> put_present(:testRunHookStartedId, ref[:test_run_hook_started_id])
-
-    %{attachment: payload}
-  end
-
-  defp content_encoding(:base64), do: "BASE64"
-  defp content_encoding(:identity), do: "IDENTITY"
+  @spec attachment(RunTime.attachment_input(), map() | nil) :: envelope()
+  defdelegate attachment(attachment, ref), to: RunTime
 
   @doc """
   Converts a `System.system_time(:nanosecond)` value into a timestamp.
   """
   @spec timestamp(integer()) :: instant()
-  def timestamp(nanoseconds) do
-    %{seconds: div(nanoseconds, 1_000_000_000), nanos: rem(nanoseconds, 1_000_000_000)}
-  end
+  defdelegate timestamp(nanoseconds), to: RunTime
 
   @doc """
   Converts a monotonic nanosecond difference into a duration.
@@ -459,73 +290,5 @@ defmodule ExBdd.Messages do
   Negative differences are clamped at zero.
   """
   @spec duration(integer()) :: instant()
-  def duration(nanoseconds), do: timestamp(max(nanoseconds, 0))
-
-  defp status_string(:passed), do: "PASSED"
-  defp status_string(:failed), do: "FAILED"
-  defp status_string(:pending), do: "PENDING"
-  defp status_string(:skipped), do: "SKIPPED"
-  defp status_string(:undefined), do: "UNDEFINED"
-  defp status_string(:ambiguous), do: "AMBIGUOUS"
-  defp status_string(:unknown), do: "UNKNOWN"
-
-  defp put_present(map, _key, nil), do: map
-  defp put_present(map, key, value), do: Map.put(map, key, value)
-
-  defp implementation_version do
-    case Application.spec(:ex_bdd, :vsn) do
-      nil -> "unknown"
-      vsn -> to_string(vsn)
-    end
-  end
-
-  defp cpu_name do
-    :system_architecture
-    |> :erlang.system_info()
-    |> to_string()
-    |> String.split("-")
-    |> hd()
-  end
-
-  defp pickle_step(%ExBdd.Gherkin.PickleStep{} = pickle_step) do
-    base = %{
-      id: pickle_step.id,
-      text: pickle_step.text,
-      type: pickle_step_type(pickle_step.type),
-      astNodeIds: pickle_step.ast_node_ids
-    }
-
-    case pickle_step_argument(pickle_step.step) do
-      nil -> base
-      argument -> Map.put(base, :argument, argument)
-    end
-  end
-
-  defp pickle_step_type(:context), do: "Context"
-  defp pickle_step_type(:action), do: "Action"
-  defp pickle_step_type(:outcome), do: "Outcome"
-  defp pickle_step_type(:unknown), do: "Unknown"
-
-  # Pickle step arguments carry content only — no ids or locations
-  # (those live in the gherkinDocument nodes the astNodeIds point to).
-  defp pickle_step_argument(%{docstring: docstring} = step) when is_binary(docstring) do
-    doc_string =
-      case step.docstring_media_type do
-        nil -> %{content: docstring}
-        media_type -> %{content: docstring, mediaType: media_type}
-      end
-
-    %{docString: doc_string}
-  end
-
-  defp pickle_step_argument(%{datatable: [_ | _] = datatable}) do
-    rows =
-      Enum.map(datatable, fn row ->
-        %{cells: Enum.map(row, &%{value: &1})}
-      end)
-
-    %{dataTable: %{rows: rows}}
-  end
-
-  defp pickle_step_argument(_step), do: nil
+  defdelegate duration(nanoseconds), to: RunTime
 end

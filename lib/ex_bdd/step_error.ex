@@ -232,13 +232,13 @@ defmodule ExBdd.StepError do
   defp extract_scenario_line(step_history) when is_list(step_history) do
     # Step history might have the scenario line in the context
     case step_history do
-      [{_, _, context} | _] when is_map(context) ->
+      [{_status, _step, context} | _earlier] when is_map(context) ->
         Map.get(context, :scenario_line)
 
-      _ ->
+      _no_context ->
         nil
     end
   end
 
-  defp extract_scenario_line(_), do: nil
+  defp extract_scenario_line(_non_list), do: nil
 end

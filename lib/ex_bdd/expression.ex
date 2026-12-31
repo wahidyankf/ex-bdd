@@ -52,25 +52,28 @@ defmodule ExBdd.Expression do
 
   # Escape sequences: \{, \}, \(, \), \/, \\
   escaped_char =
-    choice([
-      string("\\{") |> replace("{"),
-      string("\\}") |> replace("}"),
-      string("\\(") |> replace("("),
-      string("\\)") |> replace(")"),
-      string("\\/") |> replace("/"),
-      string("\\\\") |> replace("\\")
-    ])
+    [
+      replace(string("\\{"), "{"),
+      replace(string("\\}"), "}"),
+      replace(string("\\("), "("),
+      replace(string("\\)"), ")"),
+      replace(string("\\/"), "/"),
+      replace(string("\\\\"), "\\")
+    ]
+    |> choice()
     |> unwrap_and_tag(:escaped)
 
   # Parameter type name (lowercase letters and underscores)
   parameter_type = ascii_string([?a..?z, ?_], min: 1)
 
   # Optional marker: ?
-  optional_marker = ascii_char([??]) |> replace(true)
+  optional_marker = replace(ascii_char([??]), true)
 
   # Parameter: {type} or {type?}
+  open_brace = ignore(string("{"))
+
   parameter =
-    ignore(string("{"))
+    open_brace
     |> concat(parameter_type)
     |> concat(optional(optional_marker))
     |> ignore(string("}"))
@@ -79,8 +82,10 @@ defmodule ExBdd.Expression do
   # Optional: (text) - text is optional, not captured
   optional_content = utf8_string([{:not, ?)}], min: 1)
 
+  open_paren = ignore(string("("))
+
   optional =
-    ignore(string("("))
+    open_paren
     |> concat(optional_content)
     |> ignore(string(")"))
     |> tag(:optional)
@@ -106,11 +111,11 @@ defmodule ExBdd.Expression do
     alternation_word
     |> ignore(string("/"))
     |> concat(alternation_word)
-    |> repeat(ignore(string("/")) |> concat(alternation_word))
+    |> repeat(concat(ignore(string("/")), alternation_word))
     |> tag(:alternation)
 
   # Whitespace: treated as literal but parsed separately so alternation can match after spaces
-  whitespace = utf8_string([?\s, ?\t, ?\n], min: 1) |> unwrap_and_tag(:literal)
+  whitespace = unwrap_and_tag(utf8_string([?\s, ?\t, ?\n], min: 1), :literal)
 
   # Non-whitespace literal: any non-space char that's not special
   # This is separate from whitespace so alternation can match at word boundaries
@@ -118,7 +123,8 @@ defmodule ExBdd.Expression do
     utf8_char([{:not, ?{}, {:not, ?\\}, {:not, ?(}, {:not, ?\s}, {:not, ?\t}, {:not, ?\n}])
 
   non_ws_literal =
-    times(non_ws_literal_char, min: 1)
+    non_ws_literal_char
+    |> times(min: 1)
     |> reduce({List, :to_string, []})
     |> unwrap_and_tag(:literal)
 
@@ -126,7 +132,9 @@ defmodule ExBdd.Expression do
   # Order matters: try alternation before non_ws_literal so word/word patterns are matched
   defparsecp(
     :parse_expression,
-    repeat(choice([escaped_char, parameter, optional, alternation, whitespace, non_ws_literal]))
+    [escaped_char, parameter, optional, alternation, whitespace, non_ws_literal]
+    |> choice()
+    |> repeat()
     |> eos()
   )
 
@@ -135,35 +143,43 @@ defmodule ExBdd.Expression do
   # ===========================================================================
 
   # {string} - parses "quoted content" with escape sequences
+  open_quote = ignore(string("\""))
+
+  quoted_char =
+    choice([
+      replace(string(~S(\")), ?"),
+      replace(string(~S(\\)), ?\\),
+      utf8_char([{:not, ?"}])
+    ])
+
   defparsec(
     :parse_string_param,
-    ignore(string("\""))
-    |> repeat(
-      choice([
-        string(~S(\")) |> replace(?"),
-        string(~S(\\)) |> replace(?\\),
-        utf8_char([{:not, ?"}])
-      ])
-    )
+    open_quote
+    |> repeat(quoted_char)
     |> ignore(string("\""))
     |> reduce({List, :to_string, []})
   )
 
   # {int} - parses -123, 0, 456
+  sign = optional(ascii_char([?-, ?+]))
+  digits = ascii_string([?0..?9], min: 1)
+
   defparsec(
     :parse_int_param,
-    optional(ascii_char([?-, ?+]))
-    |> ascii_string([?0..?9], min: 1)
+    sign
+    |> concat(digits)
     |> reduce({__MODULE__, :to_integer, []})
   )
 
   # {float} - parses -3.14, 0.5
+  fraction_digits = ascii_string([?0..?9], min: 1)
+
   defparsec(
     :parse_float_param,
-    optional(ascii_char([?-, ?+]))
-    |> ascii_string([?0..?9], min: 1)
+    sign
+    |> concat(digits)
     |> string(".")
-    |> ascii_string([?0..?9], min: 1)
+    |> concat(fraction_digits)
     |> reduce({__MODULE__, :to_float, []})
   )
 
@@ -173,18 +189,30 @@ defmodule ExBdd.Expression do
     utf8_string([{:not, ?\s}, {:not, ?\t}, {:not, ?\n}], min: 1)
   )
 
-  # {atom} - parses identifier characters
+  # {atom} - parses identifier characters. The text comes from the step, so the atom is created at run time.
+  # Creating that atom is this parameter type's documented behaviour (see the moduledoc above).
+  atom_chars = utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?@], min: 1)
+
   defparsec(
     :parse_atom_param,
-    utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?@], min: 1)
-    |> map({String, :to_atom, []})
+    map(atom_chars, {String, :to_atom, []})
   )
 
   @doc false
-  def to_integer(parts), do: parts |> IO.iodata_to_binary() |> String.to_integer()
+  @spec to_integer(iodata()) :: integer()
+  def to_integer(parts) do
+    parts
+    |> IO.iodata_to_binary()
+    |> String.to_integer()
+  end
 
   @doc false
-  def to_float(parts), do: parts |> IO.iodata_to_binary() |> String.to_float()
+  @spec to_float(iodata()) :: float()
+  def to_float(parts) do
+    parts
+    |> IO.iodata_to_binary()
+    |> String.to_float()
+  end
 
   # ===========================================================================
   # Public API
@@ -259,28 +287,33 @@ defmodule ExBdd.Expression do
           {:ok, compiled()} | {:error, {:undefined_parameter_type, String.t()}}
   def compile_checked(pattern, custom_types) do
     case parse_expression(pattern) do
-      {:ok, ast, "", _, _, _} ->
+      {:ok, ast, "", _context, _line, _offset} ->
         normalize_ast(ast, custom_types)
 
-      {:ok, _, rest, _, _, _} ->
+      {:ok, _ast, rest, _context, _line, _offset} ->
         raise "Failed to parse expression, unexpected: #{inspect(rest)}"
 
-      {:error, reason, _, _, _, _} ->
+      {:error, reason, _rest, _context, _line, _offset} ->
         raise "Failed to parse expression: #{reason}"
     end
   end
 
   defp normalize_ast(ast, custom_types) do
-    ast
-    |> Enum.reduce_while([], fn node, acc ->
-      case normalize_node(node, custom_types) do
-        {:ok, normalized} -> {:cont, [normalized | acc]}
-        {:error, _} = error -> {:halt, error}
-      end
-    end)
-    |> case do
-      {:error, _} = error -> error
-      nodes -> {:ok, nodes |> Enum.reverse() |> merge_adjacent_literals()}
+    reduced =
+      Enum.reduce_while(ast, [], fn node, acc ->
+        case normalize_node(node, custom_types) do
+          {:ok, normalized} -> {:cont, [normalized | acc]}
+          {:error, _reason} = error -> {:halt, error}
+        end
+      end)
+
+    case reduced do
+      {:error, _reason} = error ->
+        error
+
+      nodes ->
+        ordered = Enum.reverse(nodes)
+        {:ok, merge_adjacent_literals(ordered)}
     end
   end
 
@@ -327,24 +360,37 @@ defmodule ExBdd.Expression do
   # `(?'name'`, and `(?P<name>` capture; other `(?...)` constructs don't.
   # Escapes and character classes are skipped. Shared with regex step
   # definition matching in ExBdd.StepRegistry.
+  @spec count_capture_groups(String.t()) :: non_neg_integer()
   def count_capture_groups(source), do: count_groups(source, :normal, 0)
 
   defp count_groups(<<>>, _state, count), do: count
-  defp count_groups(<<?\\, _, rest::binary>>, state, count), do: count_groups(rest, state, count)
+
+  defp count_groups(<<?\\, _escaped, rest::binary>>, state, count),
+    do: count_groups(rest, state, count)
+
   defp count_groups(<<?[, rest::binary>>, :normal, count), do: count_groups(rest, :class, count)
   defp count_groups(<<?], rest::binary>>, :class, count), do: count_groups(rest, :normal, count)
 
   defp count_groups(<<?(, rest::binary>>, :normal, count) do
     case rest do
-      <<"?<", c, _::binary>> when c != ?= and c != ?! -> count_groups(rest, :normal, count + 1)
-      <<"?'", _::binary>> -> count_groups(rest, :normal, count + 1)
-      <<"?P<", _::binary>> -> count_groups(rest, :normal, count + 1)
-      <<"?", _::binary>> -> count_groups(rest, :normal, count)
-      _ -> count_groups(rest, :normal, count + 1)
+      <<"?<", c, _tail::binary>> when c != ?= and c != ?! ->
+        count_groups(rest, :normal, count + 1)
+
+      <<"?'", _tail::binary>> ->
+        count_groups(rest, :normal, count + 1)
+
+      <<"?P<", _tail::binary>> ->
+        count_groups(rest, :normal, count + 1)
+
+      <<"?", _tail::binary>> ->
+        count_groups(rest, :normal, count)
+
+      _plain_group ->
+        count_groups(rest, :normal, count + 1)
     end
   end
 
-  defp count_groups(<<_, rest::binary>>, state, count), do: count_groups(rest, state, count)
+  defp count_groups(<<_char, rest::binary>>, state, count), do: count_groups(rest, state, count)
 
   # Merge adjacent literals (e.g., from escapes)
   defp merge_adjacent_literals(ast) do
@@ -422,7 +468,7 @@ defmodule ExBdd.Expression do
   end
 
   # Failure: leftover AST nodes (non-optional)
-  defp do_match("", [_ | _], _acc), do: :no_match
+  defp do_match("", [_leftover | _more], _acc), do: :no_match
 
   # Failure: leftover text
   defp do_match(_text, [], _acc), do: :no_match
@@ -435,7 +481,7 @@ defmodule ExBdd.Expression do
       <<^lit::binary-size(^lit_size), remaining::binary>> ->
         do_match(remaining, rest, acc)
 
-      _ ->
+      _mismatch ->
         :no_match
     end
   end
@@ -472,7 +518,7 @@ defmodule ExBdd.Expression do
         # Text present - consume it and continue
         do_match(remaining, rest, acc)
 
-      _ ->
+      _absent ->
         # Text absent - continue without consuming
         do_match(text, rest, acc)
     end
@@ -488,7 +534,7 @@ defmodule ExBdd.Expression do
           # Don't add to acc - alternation is not captured
           do_match(remaining, rest, acc)
 
-        _ ->
+        _different ->
           nil
       end
     end)
@@ -496,8 +542,8 @@ defmodule ExBdd.Expression do
 
   defp match_parameter(parser, text) when is_function(parser) do
     case parser.(text) do
-      {:ok, [value], remaining, _, _, _} -> {:ok, value, remaining}
-      _ -> :no_match
+      {:ok, [value], remaining, _context, _line, _offset} -> {:ok, value, remaining}
+      _failed -> :no_match
     end
   end
 
@@ -511,15 +557,16 @@ defmodule ExBdd.Expression do
       {:match, [{0, full_length} | group_indexes]} ->
         full_match = binary_part(text, 0, full_length)
         remaining = binary_part(text, full_length, byte_size(text) - full_length)
-
-        group_values =
-          Enum.map(group_indexes, fn
-            {-1, 0} -> nil
-            {start, length} -> binary_part(text, start, length)
-          end)
-
+        group_values = capture_group_values(text, group_indexes)
         {:ok, transform_value(transform, full_match, group_values), remaining}
     end
+  end
+
+  defp capture_group_values(text, group_indexes) do
+    Enum.map(group_indexes, fn
+      {-1, 0} -> nil
+      {start, length} -> binary_part(text, start, length)
+    end)
   end
 
   # No transform: the parameter yields the full matched string. With a

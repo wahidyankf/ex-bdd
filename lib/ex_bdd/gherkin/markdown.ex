@@ -49,16 +49,11 @@ defmodule ExBdd.Gherkin.Markdown do
   exactly as it does for `.feature` files.
   """
 
-  alias ExBdd.Gherkin.{
-    Background,
-    Examples,
-    Feature,
-    Rule,
-    Scenario,
-    ScenarioOutline,
-    Step,
-    Tables
-  }
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.Markdown.Closing
+  alias ExBdd.Gherkin.ParseError
+  alias ExBdd.Gherkin.Step
+  alias ExBdd.Gherkin.Tables
 
   @header_regex ~r/^\#{1,6}\s(Feature|Rule|Background|Scenario Outline|Scenario Template|Scenario|Example|Examples|Scenarios):(.*)$/
   @step_regex ~r/^\s*[*+-]\s*(Given|When|Then|And|But) (.*)$/
@@ -125,10 +120,15 @@ defmodule ExBdd.Gherkin.Markdown do
   end
 
   defp handle_line({raw, index}, state) do
-    cond do
-      state.feature == nil ->
-        start_feature(raw, index, state)
+    if state.feature == nil do
+      start_feature(raw, index, state)
+    else
+      handle_feature_line(raw, index, state)
+    end
+  end
 
+  defp handle_feature_line(raw, index, state) do
+    cond do
       match = Regex.run(@header_regex, raw, capture: :all_but_first) ->
         [keyword, name] = match
         handle_header(keyword, String.trim(name), index, state)
@@ -160,7 +160,9 @@ defmodule ExBdd.Gherkin.Markdown do
   defp tag_line(raw) do
     tags = Regex.scan(@tag_regex, raw, capture: :all_but_first)
 
-    if tags != [] and String.trim(Regex.replace(@tag_regex, raw, "")) == "" do
+    leftover = Regex.replace(@tag_regex, raw, "")
+
+    if tags != [] and String.trim(leftover) == "" do
       for [name] <- tags, do: name
     end
   end
@@ -210,8 +212,12 @@ defmodule ExBdd.Gherkin.Markdown do
   defp handle_header("Feature", _name, _line, state), do: state
 
   defp handle_header("Rule", name, line, state) do
-    state = state |> close_section() |> close_rule()
-    {{tags, tag_lines}, state} = take_tags(state)
+    closed =
+      state
+      |> Closing.close_section()
+      |> Closing.close_rule()
+
+    {{tags, tag_lines}, after_tags} = take_tags(closed)
 
     rule = %{
       name: name,
@@ -222,46 +228,46 @@ defmodule ExBdd.Gherkin.Markdown do
       scenarios: []
     }
 
-    %{state | rule: rule}
+    %{after_tags | rule: rule}
   end
 
   defp handle_header("Background", name, line, state) do
-    state = close_section(state)
-    container_scenarios = if state.rule, do: state.rule.scenarios, else: state.scenarios
-    container_background = if state.rule, do: state.rule.background, else: state.background
+    closed = Closing.close_section(state)
+    container_scenarios = if closed.rule, do: closed.rule.scenarios, else: closed.scenarios
+    container_background = if closed.rule, do: closed.rule.background, else: closed.background
 
     if container_scenarios != [] or container_background != nil do
-      parse_error("a single Background before the first Scenario", line)
+      raise parse_error("a single Background before the first Scenario", line)
     end
 
     # Backgrounds cannot be tagged (same as plain Gherkin); silently
     # leaving the tags pending would mis-tag the next scenario instead.
-    case state.pending_tags do
+    case closed.pending_tags do
       [{_name, first_tag_line} | _rest] ->
-        parse_error("no tags before a Background", first_tag_line)
+        raise parse_error("no tags before a Background", first_tag_line)
 
       [] ->
         :ok
     end
 
-    %{state | section: {:background, %{name: name, line: line, steps: []}}}
+    %{closed | section: {:background, %{name: name, line: line, steps: []}}}
   end
 
   defp handle_header(keyword, name, line, state) when keyword in ["Scenario", "Example"] do
-    state = close_section(state)
-    {{tags, tag_lines}, state} = take_tags(state)
+    closed = Closing.close_section(state)
+    {{tags, tag_lines}, after_tags} = take_tags(closed)
 
     section =
       {:scenario,
        %{keyword: keyword, name: name, line: line, tags: tags, tag_lines: tag_lines, steps: []}}
 
-    %{state | section: section}
+    %{after_tags | section: section}
   end
 
   defp handle_header(keyword, name, line, state)
        when keyword in ["Scenario Outline", "Scenario Template"] do
-    state = close_section(state)
-    {{tags, tag_lines}, state} = take_tags(state)
+    closed = Closing.close_section(state)
+    {{tags, tag_lines}, after_tags} = take_tags(closed)
 
     outline = %{
       keyword: keyword,
@@ -274,13 +280,13 @@ defmodule ExBdd.Gherkin.Markdown do
       current_examples: nil
     }
 
-    %{state | section: {:outline, outline}}
+    %{after_tags | section: {:outline, outline}}
   end
 
   defp handle_header(keyword, name, line, state) when keyword in ["Examples", "Scenarios"] do
     case state.section do
       {:outline, outline} ->
-        outline = push_examples(outline)
+        outline = Closing.push_examples(outline)
         {{tags, tag_lines}, state} = take_tags(state)
 
         examples = %{
@@ -298,7 +304,7 @@ defmodule ExBdd.Gherkin.Markdown do
         %{state | section: {:outline, %{outline | current_examples: examples}}}
 
       _other ->
-        parse_error("a Scenario Outline before an Examples table", line)
+        raise parse_error("a Scenario Outline before an Examples table", line)
     end
   end
 
@@ -318,10 +324,10 @@ defmodule ExBdd.Gherkin.Markdown do
         %{state | section: {:outline, %{outline | steps: [step | outline.steps]}}}
 
       {:outline, _outline} ->
-        parse_error("steps to come before the Examples tables", line, raw)
+        raise parse_error("steps to come before the Examples tables", line, raw)
 
       nil ->
-        parse_error("a Scenario or Background heading before the first step", line, raw)
+        raise parse_error("a Scenario or Background heading before the first step", line, raw)
     end
   end
 
@@ -352,7 +358,7 @@ defmodule ExBdd.Gherkin.Markdown do
 
       section ->
         case current_step(section) do
-          nil -> parse_error("a step or an Examples heading before a table row", line, raw)
+          nil -> raise parse_error("a step or an Examples heading before a table row", line, raw)
           step -> update_current_step(state, add_table_row(step, cells, line))
         end
     end
@@ -372,9 +378,10 @@ defmodule ExBdd.Gherkin.Markdown do
   # (`---`, `:--`, `--:`), matching the reference tokenizer.
   defp separator_row?(raw) do
     trimmed = String.trim(raw)
+    cells = Tables.cells(raw)
 
     String.starts_with?(trimmed, "|") and
-      Enum.any?(Tables.cells(raw), &Regex.match?(@separator_cell_regex, &1))
+      Enum.any?(cells, &Regex.match?(@separator_cell_regex, &1))
   end
 
   # --- Docstrings (fenced code blocks) ---------------------------------
@@ -384,7 +391,7 @@ defmodule ExBdd.Gherkin.Markdown do
       case current_step(state.section) do
         nil -> :prose
         %Step{docstring: nil} -> :step
-        %Step{} -> parse_error("a single docstring per step", line, raw)
+        %Step{} -> raise parse_error("a single docstring per step", line, raw)
       end
 
     media_type =
@@ -446,133 +453,37 @@ defmodule ExBdd.Gherkin.Markdown do
 
   # The most recent step of the active section, if table rows and fences
   # can still attach to it (an open Examples block claims them instead).
-  defp current_step({:background, %{steps: [step | _]}}), do: step
-  defp current_step({:scenario, %{steps: [step | _]}}), do: step
-  defp current_step({:outline, %{current_examples: nil, steps: [step | _]}}), do: step
+  defp current_step({:background, %{steps: [step | _more]}}), do: step
+  defp current_step({:scenario, %{steps: [step | _more]}}), do: step
+  defp current_step({:outline, %{current_examples: nil, steps: [step | _more]}}), do: step
   defp current_step(_section), do: nil
 
   defp update_current_step(%{section: {kind, acc}} = state, step) do
     %{state | section: {kind, %{acc | steps: [step | tl(acc.steps)]}}}
   end
 
-  # --- Closing sections ------------------------------------------------
-
-  defp close_section(%{section: nil} = state), do: state
-
-  defp close_section(%{section: {:background, acc}} = state) do
-    background = %Background{name: acc.name, line: acc.line, steps: finalize_steps(acc.steps)}
-
-    case state.rule do
-      nil -> %{state | background: background, section: nil}
-      rule -> %{state | rule: %{rule | background: background}, section: nil}
-    end
-  end
-
-  defp close_section(%{section: {:scenario, acc}} = state) do
-    scenario = %Scenario{
-      keyword: acc.keyword,
-      name: acc.name,
-      line: acc.line,
-      tags: acc.tags,
-      tag_lines: acc.tag_lines,
-      steps: finalize_steps(acc.steps)
-    }
-
-    add_scenario(%{state | section: nil}, scenario)
-  end
-
-  defp close_section(%{section: {:outline, acc}} = state) do
-    acc = push_examples(acc)
-
-    outline = %ScenarioOutline{
-      keyword: acc.keyword,
-      name: acc.name,
-      line: acc.line,
-      tags: acc.tags,
-      tag_lines: acc.tag_lines,
-      steps: finalize_steps(acc.steps),
-      examples: Enum.reverse(acc.examples)
-    }
-
-    add_scenario(%{state | section: nil}, outline)
-  end
-
-  # Steps (and their table rows) accumulate prepended; restore source order.
-  defp finalize_steps(steps) do
-    steps
-    |> Enum.reverse()
-    |> Enum.map(&finalize_step/1)
-  end
-
-  defp finalize_step(%Step{datatable: nil} = step), do: step
-
-  defp finalize_step(step) do
-    %{
-      step
-      | datatable: Enum.reverse(step.datatable),
-        datatable_lines: Enum.reverse(step.datatable_lines)
-    }
-  end
-
-  defp add_scenario(%{rule: nil} = state, scenario) do
-    %{state | scenarios: [scenario | state.scenarios]}
-  end
-
-  defp add_scenario(%{rule: rule} = state, scenario) do
-    %{state | rule: %{rule | scenarios: [scenario | rule.scenarios]}}
-  end
-
-  defp push_examples(%{current_examples: nil} = outline), do: outline
-
-  defp push_examples(%{current_examples: acc} = outline) do
-    examples = %Examples{
-      keyword: acc.keyword,
-      name: acc.name,
-      line: acc.line,
-      tags: acc.tags,
-      tag_lines: acc.tag_lines,
-      table_header: acc.header || [],
-      table_header_line: acc.header_line,
-      table_body: Enum.reverse(acc.body),
-      table_body_lines: Enum.reverse(acc.body_lines)
-    }
-
-    %{outline | examples: [examples | outline.examples], current_examples: nil}
-  end
-
-  defp close_rule(%{rule: nil} = state), do: state
-
-  defp close_rule(%{rule: acc} = state) do
-    rule = %Rule{
-      name: acc.name,
-      line: acc.line,
-      tags: acc.tags,
-      tag_lines: acc.tag_lines,
-      background: acc.background,
-      scenarios: Enum.reverse(acc.scenarios)
-    }
-
-    %{state | rules: [rule | state.rules], rule: nil}
-  end
-
   # --- Finish ----------------------------------------------------------
 
   defp finish(%{fence: %{} = fence}) do
-    parse_error("a closing #{fence.delimiter} fence before the end of the file", fence.line)
+    raise parse_error("a closing #{fence.delimiter} fence before the end of the file", fence.line)
   end
 
   defp finish(state) do
-    state = state |> close_section() |> close_rule()
-    feature = state.feature || %{name: "", line: 0, tags: [], tag_lines: []}
+    closed =
+      state
+      |> Closing.close_section()
+      |> Closing.close_rule()
+
+    feature = closed.feature || %{name: "", line: 0, tags: [], tag_lines: []}
 
     %Feature{
       name: feature.name,
       line: feature.line,
       tags: feature.tags,
       tag_lines: feature.tag_lines,
-      background: state.background,
-      scenarios: Enum.reverse(state.scenarios),
-      rules: Enum.reverse(state.rules)
+      background: closed.background,
+      scenarios: Enum.reverse(closed.scenarios),
+      rules: Enum.reverse(closed.rules)
     }
   end
 
@@ -582,12 +493,15 @@ defmodule ExBdd.Gherkin.Markdown do
 
   # ParseError lines are 1-based, matching the `.feature` parser's
   # NimbleParsec-reported positions.
-  @spec parse_error(String.t(), non_neg_integer(), String.t() | nil) :: no_return()
+  @spec parse_error(String.t(), non_neg_integer(), String.t() | nil) :: Exception.t()
   defp parse_error(expected, line, raw \\ nil) do
-    raise ExBdd.Gherkin.ParseError,
-      message: expected,
-      line: line + 1,
-      column: 1,
-      rest: raw && String.slice(String.trim(raw), 0, 50)
+    rest =
+      if raw do
+        raw
+        |> String.trim()
+        |> String.slice(0, 50)
+      end
+
+    ParseError.exception(message: expected, line: line + 1, column: 1, rest: rest)
   end
 end
