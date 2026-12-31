@@ -10,9 +10,9 @@
 4. Run the preflight from a clean, up-to-date `main` checkout. If your usual checkout has work in progress,
    `git worktree add <dir> main` (then `git pull --ff-only` in it) gives a clean one without disturbing that work:
 
-   ```sh
-   ./scripts/release.sh <version> --check
-   ```
+```sh
+./scripts/release.sh <version> --check
+```
 
 `--check` runs all release validation without publishing, creating tags, or pushing. It requires network access for the
 dependency audit and remote tag lookup. Remove or commit untracked files first. Ignored build output is allowed, but
@@ -55,15 +55,15 @@ The command writes build outputs but does not modify source or the lockfile. `mi
 development workflow: compile, format source, run strict Credo, remove unused lockfile entries, and run tests. Use it to
 clean up automatically, then run `mix validate` for the complete CI/release checks.
 
-CI tests Elixir 1.18.0 / OTP 26 (the declared minimum), Elixir 1.19 / OTP 28, and Elixir 1.20.4 / OTP 28 and 29. These
+CI tests Elixir 1.18.0 / OTP 26 (the declared minimum), Elixir 1.19 / OTP 28, and Elixir 1.20.5 / OTP 28 and 29.2. These
 follow the upstream
 [Elixir/OTP compatibility table](https://elixir.hexdocs.pm/main/compatibility-and-deprecations.html). Every matrix entry
-runs `mix validate`; the Elixir 1.20.4 / OTP 29 entry also verifies pinned CCK provenance against GitHub. Upstream drift
-(`scripts/check_cck.exs main`) remains an explicit maintenance check, not a release gate against a moving target.
-Performance benchmarks remain opt-in.
+runs `mix validate`. The `elixir-entries` job, on Elixir 1.20.5 / OTP 29.2, also verifies pinned CCK provenance against
+GitHub. Upstream drift (`scripts/check_cck.exs main`) remains an explicit maintenance check, not a release gate against
+a moving target. Performance benchmarks remain opt-in.
 
-Run `bash scripts/test_release.sh` to exercise release failures and successful ordering with temporary Git repositories
-and mocked Mix/push commands. It never publishes a package or contacts a remote service.
+Run `bash scripts/test_release.sh` (the `release-tests` gate) to exercise release failures and successful ordering with
+temporary Git repositories and mocked Mix/push commands. It never publishes a package or contacts a remote service.
 
 A released version never moves: never move or replace a release tag or package, and fix a bad release with a new
 version. The package manifest (`files`, `licenses`, `links`) and the HexDocs extras stay true to what `mix hex.build`

@@ -1,0 +1,43 @@
+# Stack
+
+This page lists each toolchain the repository pins and where the pin lives. The pins are in the files named here, and
+this page repeats them so a reader can compare them in one place.
+
+## Elixir
+
+- Erlang/OTP 29.2 and Elixir 1.20.5 on OTP 29, pinned in `.mise.toml`. `mix.exs` declares `elixir: "~> 1.18"`, the
+  supported floor.
+- The pull-request matrix covers Elixir 1.18.0 on OTP 26, Elixir 1.19 on OTP 28, Elixir 1.20.5 on OTP 28, and Elixir
+  1.20.5 on OTP 29.2, the pair that matches `.mise.toml`.
+- Hex dependencies are pinned exactly in `mix.exs`, and `mix.lock` records the same versions.
+  - Runtime, visible to consumers: `nimble_parsec` 1.4.2, and `igniter` 0.8.4 as an optional dependency.
+  - Development and test only: `ex_doc` 0.40.4, `credo` 1.7.19, `mix_test_watch` 1.4.0, `dialyxir` 1.4.9, `mix_audit`
+    2.1.5, and `yaml_elixir` 2.13.1.
+- Dialyzer runs through `mix dialyzer`, in the `dialyzer` gate and the `typecheck` alias. Its options are in `mix.exs`.
+- Sobelow is not applicable: the library ships no web application.
+
+## Node.js (repository tooling only)
+
+- Node.js 24.24.0 and pnpm 12.29.0, pinned in `.mise.toml`. `packageManager` in `package.json` pins pnpm too.
+- Exact devDependencies in `package.json`: TypeScript 7.0.2, oxlint 1.97.0, oxlint-tsgolint 7.0.2009, oxfmt 0.82.0,
+  markdownlint-cli2 0.23.3, `@commitlint/cli` and `@commitlint/config-conventional` 21.2.4, husky 9.1.7, js-yaml 5.4.1,
+  and `@types/node` 24.19.2.
+- `pnpm-workspace.yaml` sets `minimumReleaseAge: 10080` (seven days, in minutes), `blockExoticSubdeps`,
+  `trustPolicy: no-downgrade`, `strictDepBuilds`, and `verifyDepsBeforeRun: error`.
+
+## Python (locked tooling only)
+
+- Python 3.14.11 and uv 0.13.15, pinned in `.mise.toml`. `[tool.uv]` in `pyproject.toml` sets `required-version` to
+  `==0.13.15` and `exclude-newer` to seven days. The lock is `uv.lock`.
+- The dev group pins pip-audit 2.10.1 and semgrep 1.182.0 exactly. Their overrides are in
+  [security waivers](security-waivers.md).
+
+## Shell
+
+- ShellCheck 0.11.0 and shfmt 3.14.1, pinned in `.mise.toml`. The `shellcheck` and `shfmt` gates refuse any other
+  version.
+
+## Governance and wrappers
+
+- RHINO v0.20.0, pinned in `rhino.lock`. The `./rhino` wrapper verifies that release before it runs.
+- HIPPO v0.14.0, pinned in `hippo.lock`. The `./hippo` wrapper supervises every local compute run.

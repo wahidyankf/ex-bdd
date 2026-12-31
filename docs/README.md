@@ -14,7 +14,8 @@ Product documentation lives in this directory, and this page indexes it. Start w
 - [Best Practices](best-practices.md) — fast, isolated, readable suites
 - [Architecture](architecture.md) — discovery, compilation, runtime
 - [Compatibility](compatibility.md) — Compatibility Kit coverage and boundaries
-- [Architecture Decision Records](adr/README.md) — decisions with context and consequences
+- [Architecture Decision Records](adr/) — decisions with context and consequences
+- [Reference](reference/) — gate inventory, stack pins, and security waivers for contributors
 
 Each guide below covers one job:
 

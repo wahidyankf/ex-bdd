@@ -15,13 +15,16 @@ C6 stays open because `main` repeats pull-request checks.
 - `main`: after a push to `main`; it repeats most pull-request checks and is the only place `test:e2e` runs.
 - `scheduled`: no gates, no workflow.
 
+Every entry, its command, and its test location are in the [gate inventory](docs/reference/gate-inventory.md). Audit
+waivers and dependency overrides are in [security waivers](docs/reference/security-waivers.md).
+
 ## Targets
 
 This repository defines the four standard targets: `test:quick`, `test:integration`, `test:e2e`, and
-`test:behaviour:coverage`. `test:quick` ends with `test:behaviour:coverage` and has no typecheck step yet.
-`test:integration` runs on the pull request and `main` through `mix-test-integration`; a corpus scenario tagged
-`@integration` runs only there. `test:e2e` runs on `main` only; `consumer_project_test.exs` builds a fresh consumer
-project.
+`test:behaviour:coverage`. `test:quick` runs `typecheck` (compile with warnings as errors, then Dialyzer), `lint`,
+`test:unit`, and `test:behaviour:coverage` in that order. `test:integration` runs on the pull request and `main` through
+`mix-test-integration`; a corpus scenario tagged `@integration` runs only there. `test:e2e` runs on `main` only;
+`consumer_project_test.exs` builds a fresh consumer project.
 
 ## The Test and Gate Contract
 
@@ -51,7 +54,7 @@ Module status, as Conformance Record requires:
 | C11  | adopted        | `public-safety-range` runs at `pre-push` and in the pull request                             |
 | C12  | open           | EX9100 sees direct calls only; unit tests still read fixtures through library code           |
 | C13  | adopted        | the corpus is `specs/behaviours`; `behaviour-coverage` binds it                              |
-| C14  | open           | four targets exist; `test:quick` has no typecheck step (Dialyzer deferred)                   |
+| C14  | adopted        | test:quick runs the Dialyzer typecheck, lint, unit tests, and behaviour coverage             |
 | C15  | adopted        | `mix test --cover` enforces the 99% unit floor                                               |
 | C16  | adopted        | `mix credo --strict` and warnings-as-errors compile run                                      |
 | C17  | adopted        | unit tests run on the pull request through `mix-test`                                        |
@@ -74,8 +77,8 @@ leaves open are recorded here.
 - **Expected failures.** Step definitions return tagged tuples: `{:error, reason}`, `:pending`, or `:skipped`, as
   [Step Definitions](docs/step-definitions.md) documents. Runtime failures are raised as `ExBdd.StepError`,
   `ExBdd.PendingStepError`, or `ExBdd.AmbiguousStepError`.
-- **Success typing.** Dialyzer is deferred. Twenty-one library files declare `@spec`, but no Dialyzer runner is wired,
-  so the specs are contracts awaiting evidence, not evidence.
+- **Success typing.** Dialyzer runs in the dev environment. The `dialyzer` gate runs `mix dialyzer` on the pull request
+  and `main`, and the `typecheck` alias runs it inside `test:quick`. Its PLT lives under `_build/`.
 - **Coverage floor.** `mix test --cover` enforces a 99% unit floor, with the threshold in `mix.exs`. The only exclusion
   is test support: the modules that `test_coverage.ignore_modules` lists in `mix.exs`, all under `test/support/`. No
   `lib/` module is excluded. The `mix-test` gate checks the floor on the pull request and `main`.
@@ -83,9 +86,10 @@ leaves open are recorded here.
   zero-scenario warning, which `test/ex_bdd/compiler_test.exs` asserts, so the stricter form cannot pass by design.
 - **Behaviour layer.** `test/ex_bdd/behavior/` and the pinned Cucumber Compatibility Kit corpus sit above the unit suite
   and run under `mix test`.
-- **Toolchain pins.** `.mise.toml` pins Erlang 29.1.2, Elixir 1.20.4-otp-29, Node 24.24.0, and pnpm 12.29.0. `mix.exs`
-  declares the `~> 1.18` Elixir floor. The pull-request workflow tests Elixir 1.18.0 on OTP 26, 1.19 on OTP 28, and
-  1.20.4 on OTP 28 and 29.1.2; the 1.20.4 and 29.1.2 pair matches `.mise.toml`.
+- **Toolchain pins.** `.mise.toml` pins Erlang 29.2, Elixir 1.20.5-otp-29, Node 24.24.0, pnpm 12.29.0, Python 3.14.11,
+  uv 0.13.15, ShellCheck 0.11.0, and shfmt 3.14.1. `mix.exs` declares the `~> 1.18` Elixir floor. The pull-request
+  matrix tests Elixir 1.18.0 on OTP 26, 1.19 on OTP 28, 1.20.5 on OTP 28, and 1.20.5 on OTP 29.2; the 1.20.5 and 29.2
+  pair matches `.mise.toml`.
 
 ## Ruleset
 
