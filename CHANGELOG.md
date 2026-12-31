@@ -2,13 +2,17 @@
 
 ## Unreleased
 
+### Breaking Changes
+
+- The Hex dependency pins are now exact: `nimble_parsec` is `== 1.4.2` (was `~> 1.4`), and optional `igniter`
+  is `== 0.8.4` (was `~> 0.8.3`). A consuming project that requires any other version of either, such as
+  `igniter ~> 0.8.5`, no longer resolves.
+
 ### Changed
 
 - The Elixir toolchain pin moves to 1.20.5 on OTP 29.2. The pull-request matrix tests 1.18.0 on OTP 26, 1.19 on OTP 28,
   1.20.5 on OTP 28, and 1.20.5 on OTP 29.2.
 - Dialyzer is no longer deferred: `mix dialyzer` runs as a gate, and `test:quick` runs it through `typecheck`.
-- The Hex dependency pins are unchanged. `nimble_parsec` 1.4.2 and `igniter` 0.8.4 stay exact, so consumers see no
-  version change.
 - The npm retirement step runs as the Node script `scripts/retire-ci-node-npm.mjs`.
 
 ### Added
@@ -55,9 +59,7 @@ and adds the `ExBdd` API surface.
   Messages stream is still built by the pure message recorder, and
   `compile_features!/1` still compiles corpora that strict verification
   would reject (undefined steps fail at runtime).
-- The Cucumber Messages stream is built by a pure message recorder that `ExBdd.RunCoordinator` holds. The stream is
-  unchanged. The undocumented (`@doc false`) `ExBdd.RunCoordinator.record_message/1` replaces `message_context/0`,
-  `take_message_ids/1`, `emit_runtime/1`, `finish_test_case/3` and `skip_unfinished_steps/3`.
+- The Cucumber Messages stream is built by a pure message recorder that `ExBdd.RunCoordinator` holds. The stream is unchanged. The undocumented (`@doc false`) `ExBdd.RunCoordinator.record_message/1` replaces `message_context/0`, `take_message_ids/1`, `emit_runtime/1`, `finish_test_case/3` and `skip_unfinished_steps/3`.
 
 ### Added
 
@@ -75,25 +77,15 @@ and adds the `ExBdd` API surface.
 
 ### Fixed
 
-- With Cucumber Messages enabled, a custom parameter type's `transform` no longer runs an extra time for every step
-  when the scenario starts, before its hooks and for steps that never run. A transform now runs only when its step
-  does, once per attempt, and one that raises fails that step (reported as a failed test step) rather than the
-  scenario before anything ran.
-- A step that matches more than one definition always fails with `ExBdd.AmbiguousStepError`. Matching it used to run
-  the parameter type transforms of every definition it matched, so a transform that raised surfaced as that error
-  instead of the ambiguity. Its transforms no longer run.
+- With Cucumber Messages enabled, a custom parameter type's `transform` no longer runs an extra time for every step when the scenario starts, before its hooks and for steps that never run. A transform now runs only when its step does, once per attempt, and one that raises fails that step (reported as a failed test step) rather than the scenario before anything ran.
+- A step that matches more than one definition always fails with `ExBdd.AmbiguousStepError`. Matching it used to run the parameter type transforms of every definition it matched, so a transform that raised surfaced as that error instead of the ambiguity. Its transforms no longer run.
 
 ### Changed
 
 - Undocumented (`@doc false`) hook and Cucumber Messages functions changed shape:
-  - `ExBdd.Hooks.run_before_hooks/3` and `run_after_hooks/3` take the scenario's hooks already selected by tag,
-    instead of every hook plus the scenario's tags (`run_before_hooks/4`, `run_after_hooks/4`). Their
-    around-callback now receives the hook's test step and the function that runs it, `(hook_step, fun)`, instead of
-    `(index, name, fun)`, and the `ExBdd.Hooks.around` type is no longer documented.
+  - `ExBdd.Hooks.run_before_hooks/3` and `run_after_hooks/3` take the scenario's hooks already selected by tag, instead of every hook plus the scenario's tags (`run_before_hooks/4`, `run_after_hooks/4`). Their around-callback now receives the hook's test step and the function that runs it, `(hook_step, fun)`, instead of `(index, name, fun)`, and the `ExBdd.Hooks.around` type is no longer documented.
   - `ExBdd.Hooks.before_scenario_hooks/2` and `after_scenario_hooks/2` are removed.
-  - `ExBdd.Messages.Emitter.open_test_case/1` takes the scenario's test case instead of `open_test_case/2`;
-    `hook_around/1` no longer takes a hook kind (was `hook_around/2`); `step_message/2` takes a test step instead of
-    a test step id; and `step_id/2` is removed.
+  - `ExBdd.Messages.Emitter.open_test_case/1` takes the scenario's test case instead of `open_test_case/2`; `hook_around/1` no longer takes a hook kind (was `hook_around/2`); `step_message/2` takes a test step instead of a test step id; and `step_id/2` is removed.
 
 ## v1.1.0 (2026-10-14)
 
@@ -101,46 +93,22 @@ and adds the `ExBdd` API surface.
 
 These follow the reference Gherkin parser or fix silent misbehavior, but can change what an existing suite sees:
 
-- Empty data table and Examples cells now keep their column as `""`, in both `.feature` and `.feature.md` files
-  (#54). Previously they were dropped, which shifted later cells left; a row like `| Doritos | | 9 oz |` now parses
-  as `["Doritos", "", "9 oz"]` instead of `["Doritos", "9 oz"]`, so step code that matched on row length may need
-  updating.
-- A table row whose cell count differs from its table's first row now raises `ExBdd.Gherkin.ParseError` at that row,
-  as the reference Gherkin parser does. Previously the row's values were silently lost or misplaced when zipped
-  against the header.
-- Text after the last `|` of an unterminated table row (`| a | b`) is no longer read as a cell, matching the
-  reference parser.
-- Table cells support the reference Gherkin escapes in both `.feature` and `.feature.md` files: `\|` is a literal
-  pipe, `\\` a backslash and `\n` a newline. Previously `\|` split the cell in two, so a row containing one now has
-  the cell count its header expects instead of failing the row-width check. Any other backslash is kept as written.
-- `.feature` parse errors read naturally and point at the right place. A line the parser cannot read now says
-  `Expected a step, table row, doc string, tag, comment or keyword line` instead of `Expected Unexpected content;
-  parser stopped before end of file`, and a file with no feature says `Expected feature` instead of `Expected
-  expected feature`. The column is now 1-based at the start of the line's content rather than a byte offset, and
-  `Near:` quotes only that line.
-- `ExBdd.Discovery`, `ExBdd.Runtime`, and `ExBdd.Compiler` are now internal (`@moduledoc false`); see
-  `docs/adr/0001-pipeline-modules-are-internal.md`. Code that read `DiscoveryResult.step_registry` as a map of
-  `{:expression, source}` / `{:regex, {source, opts}}` keys must use `ExBdd.StepRegistry` instead, and
-  `DiscoveryResult.parameter_types` is gone (use `StepRegistry.parameter_types/1`).
-- `ExBdd.AmbiguousStepError` lists matching definitions in definition order (file, then line) rather than
-  alphabetically by pattern.
+- Empty data table and Examples cells now keep their column as `""`, in both `.feature` and `.feature.md` files (#54). Previously they were dropped, which shifted later cells left; a row like `| Doritos |  | 9 oz |` now parses as `["Doritos", "", "9 oz"]` instead of `["Doritos", "9 oz"]`, so step code that matched on row length may need updating.
+- A table row whose cell count differs from its table's first row now raises `ExBdd.Gherkin.ParseError` at that row, as the reference Gherkin parser does. Previously the row's values were silently lost or misplaced when zipped against the header.
+- Text after the last `|` of an unterminated table row (`| a | b`) is no longer read as a cell, matching the reference parser.
+- Table cells support the reference Gherkin escapes in both `.feature` and `.feature.md` files: `\|` is a literal pipe, `\\` a backslash and `\n` a newline. Previously `\|` split the cell in two, so a row containing one now has the cell count its header expects instead of failing the row-width check. Any other backslash is kept as written.
+- `.feature` parse errors read naturally and point at the right place. A line the parser cannot read now says `Expected a step, table row, doc string, tag, comment or keyword line` instead of `Expected Unexpected content; parser stopped before end of file`, and a file with no feature says `Expected feature` instead of `Expected expected feature`. The column is now 1-based at the start of the line's content rather than a byte offset, and `Near:` quotes only that line.
+- `ExBdd.Discovery`, `ExBdd.Runtime`, and `ExBdd.Compiler` are now internal (`@moduledoc false`); see `docs/adr/0001-pipeline-modules-are-internal.md`. Code that read `DiscoveryResult.step_registry` as a map of `{:expression, source}` / `{:regex, {source, opts}}` keys must use `ExBdd.StepRegistry` instead, and `DiscoveryResult.parameter_types` is gone (use `StepRegistry.parameter_types/1`).
+- `ExBdd.AmbiguousStepError` lists matching definitions in definition order (file, then line) rather than alphabetically by pattern.
 
 ### Added
 
-- **Step matching moved into `ExBdd.StepRegistry`.** The registry is built once from step definition and parameter
-  type modules (`StepRegistry.new/2`) and answers `StepRegistry.match/2` with `{:ok, definition, args}`,
-  `:undefined`, or `{:ambiguous, matches}`. Every pattern now compiles once when the registry is built instead of on
-  each match.
-- `ExBdd.Gherkin.ParseError` names the feature file it came from. Errors raised while discovering or compiling
-  features (anything parsed with `ExBdd.Gherkin.Parser.parse/2`) set the new `file` field and lead with
-  `path:line:column`, e.g. `Gherkin parse error at test/features/checkout.feature:6:7:`, for `.feature` and
-  `.feature.md` files alike. `ExBdd.Gherkin.Parser.parse/1` has no path and keeps the `line N, column N` form.
+- **Step matching moved into `ExBdd.StepRegistry`.** The registry is built once from step definition and parameter type modules (`StepRegistry.new/2`) and answers `StepRegistry.match/2` with `{:ok, definition, args}`, `:undefined`, or `{:ambiguous, matches}`. Every pattern now compiles once when the registry is built instead of on each match.
+- `ExBdd.Gherkin.ParseError` names the feature file it came from. Errors raised while discovering or compiling features (anything parsed with `ExBdd.Gherkin.Parser.parse/2`) set the new `file` field and lead with `path:line:column`, e.g. `Gherkin parse error at test/features/checkout.feature:6:7:`, for `.feature` and `.feature.md` files alike. `ExBdd.Gherkin.Parser.parse/1` has no path and keeps the `line N, column N` form.
 
 ### Changed
 
-- Upgrade the emitted Messages protocol to 34.2.1 and the pinned Cucumber Compatibility Kit to 31.0.0, with 43 of 49
-  samples approved. The new `data-tables-doc-strings` sample is excluded: a step carrying both a data table and a
-  doc string is not yet supported.
+- Upgrade the emitted Messages protocol to 34.2.1 and the pinned Cucumber Compatibility Kit to 31.0.0, with 43 of 49 samples approved. The new `data-tables-doc-strings` sample is excluded: a step carrying both a data table and a doc string is not yet supported.
 - `ExBdd.Expression.compile/2` no longer caches compiled expressions in `:persistent_term`.
 - Refresh Mix dependencies and the Elixir/Erlang and GitHub Actions toolchains.
 
@@ -148,143 +116,69 @@ These follow the reference Gherkin parser or fix silent misbehavior, but can cha
 
 These keep working in 1.x and will be removed in 2.0:
 
-- `ExBdd.Messages.step_definition/3` (registry key + source reference). Use `step_definition/2`, which takes a
-  `ExBdd.StepRegistry.Definition`.
-- `ExBdd.Messages.Emitter.configure/6`. Its `parameter_types` argument is now ignored, because the step registry
-  carries the parameter types. Enable messages with `config :ex_bdd, messages: path`. `ExBdd.Messages.Emitter` will
-  become internal in 2.0.
+- `ExBdd.Messages.step_definition/3` (registry key + source reference). Use `step_definition/2`, which takes a `ExBdd.StepRegistry.Definition`.
+- `ExBdd.Messages.Emitter.configure/6`. Its `parameter_types` argument is now ignored, because the step registry carries the parameter types. Enable messages with `config :ex_bdd, messages: path`. `ExBdd.Messages.Emitter` will become internal in 2.0.
 
 ### Bug Fixes
 
-- Regex step definitions with flags (e.g. `~r/.../i`) no longer crash when a step matches them on Elixir versions
-  where `Regex.opts/1` returns a list.
-- Attaching from a `before_all` hook (`ExBdd.attach/4`, `ExBdd.log/2`, `ExBdd.link/2`) no longer deadlocks the run
-  coordinator and fails every scenario (#57). `before_all` hooks now run in the calling test process; the
-  coordinator still guarantees they run exactly once per run, and concurrent `@async` features wait for the first
-  caller's result. The attachment is recorded with no phase.
-- A `.feature` file that starts with blank lines now reports its true line numbers everywhere they surface — error
-  `file:line` links, the `scenario_line` tag, failure stack frames, and Cucumber Messages locations. Previously the
-  parser stripped leading newlines before parsing, shifting every line up by the number of leading blank lines and
-  disagreeing with the `.feature.md` parser (#58).
-- Attachments from `before_all` and `after_all` hooks now appear in the Cucumber Messages stream as `attachment`
-  envelopes carrying the hook's `testRunHookStartedId`, between its `testRunHookStarted` and `testRunHookFinished`
-  envelopes (#59). Previously they were emitted with no reference at all. The CCK `global-hooks-attachments` sample
-  is now approved.
+- Regex step definitions with flags (e.g. `~r/.../i`) no longer crash when a step matches them on Elixir versions where `Regex.opts/1` returns a list.
+- Attaching from a `before_all` hook (`ExBdd.attach/4`, `ExBdd.log/2`, `ExBdd.link/2`) no longer deadlocks the run coordinator and fails every scenario (#57). `before_all` hooks now run in the calling test process; the coordinator still guarantees they run exactly once per run, and concurrent `@async` features wait for the first caller's result. The attachment is recorded with no phase.
+- A `.feature` file that starts with blank lines now reports its true line numbers everywhere they surface — error `file:line` links, the `scenario_line` tag, failure stack frames, and Cucumber Messages locations. Previously the parser stripped leading newlines before parsing, shifting every line up by the number of leading blank lines and disagreeing with the `.feature.md` parser (#58).
+- Attachments from `before_all` and `after_all` hooks now appear in the Cucumber Messages stream as `attachment` envelopes carrying the hook's `testRunHookStartedId`, between its `testRunHookStarted` and `testRunHookFinished` envelopes (#59). Previously they were emitted with no reference at all. The CCK `global-hooks-attachments` sample is now approved.
 
 ## v1.0.0 (2026-07-02)
 
-This release completes the Cucumber Compatibility Kit roadmap (#17–#29) and marks 1.0. ExBdd for Elixir is now CCK
-compliant: the official [CCK](https://github.com/cucumber/compatibility-kit) runs as an approval suite in this repo,
-comparing the Cucumber Messages we emit against the reference implementation's output. Full documentation for every
-feature below lives in the [guides](https://hexdocs.pm/ex_bdd).
+This release completes the Cucumber Compatibility Kit roadmap (#17–#29) and marks 1.0. ExBdd for Elixir is now CCK compliant: the official [CCK](https://github.com/cucumber/compatibility-kit) runs as an approval suite in this repo, comparing the Cucumber Messages we emit against the reference implementation's output. Full documentation for every feature below lives in the [guides](https://hexdocs.pm/ex_bdd).
 
 ### Breaking and behavior changes
 
-- **The scenario lifecycle now runs entirely inside the test body.** Before hooks, background steps, scenario steps,
-  and after hooks all run in the test process — no longer split across ExUnit `setup` and `on_exit`. A failing
-  background step is reported as a normal in-test failure (previously a setup failure), and after hooks run on pass
-  and fail alike.
-- **A scenario with no steps of its own no longer runs the background** (matches the reference compiler; previously
-  background steps ran anyway).
-- The compiler now generates one ExUnit test per pickle. `ExBdd.Compiler.expand_feature/1` and
-  `expand_all_scenarios/1` are removed — use `ExBdd.Gherkin.Pickles.compile/2` — and the dormant
-  `ExBdd.Gherkin.Scenario.rule` field is gone.
-- The generated per-module `step/2` dispatcher is removed; dispatch happens once, in `ExBdd.Runtime`, via the step
-  registry. Registry keys are now `{:expression, source}` / `{:regex, {source, opts}}` tuples (**breaking** for code
-  reading `DiscoveryResult.step_registry` directly).
-- Hook internals changed shape: hook tuples are now `{type, tag, name, {module, function}}`,
-  `ExBdd.Hooks.run_before_hooks`/`run_after_hooks` take an optional around-callback and return `{:error, reason,
-  hook_name}` on failure, and `ExBdd.RunCoordinator.record_attachment/2` takes a message reference.
-- A `.feature` and `.feature.md` file that would generate the same test module now fail compilation with a clear
-  error (previously the second silently redefined the first).
+- **The scenario lifecycle now runs entirely inside the test body.** Before hooks, background steps, scenario steps, and after hooks all run in the test process — no longer split across ExUnit `setup` and `on_exit`. A failing background step is reported as a normal in-test failure (previously a setup failure), and after hooks run on pass and fail alike.
+- **A scenario with no steps of its own no longer runs the background** (matches the reference compiler; previously background steps ran anyway).
+- The compiler now generates one ExUnit test per pickle. `ExBdd.Compiler.expand_feature/1` and `expand_all_scenarios/1` are removed — use `ExBdd.Gherkin.Pickles.compile/2` — and the dormant `ExBdd.Gherkin.Scenario.rule` field is gone.
+- The generated per-module `step/2` dispatcher is removed; dispatch happens once, in `ExBdd.Runtime`, via the step registry. Registry keys are now `{:expression, source}` / `{:regex, {source, opts}}` tuples (**breaking** for code reading `DiscoveryResult.step_registry` directly).
+- Hook internals changed shape: hook tuples are now `{type, tag, name, {module, function}}`, `ExBdd.Hooks.run_before_hooks`/`run_after_hooks` take an optional around-callback and return `{:error, reason, hook_name}` on failure, and `ExBdd.RunCoordinator.record_attachment/2` takes a message reference.
+- A `.feature` and `.feature.md` file that would generate the same test module now fail compilation with a clear error (previously the second silently redefined the first).
 
 ### New Features
 
-- **Cucumber Messages** (#28). Setting `config :ex_bdd, messages: "cucumber-messages.ndjson"` writes a complete
-  [Cucumber Messages](https://github.com/cucumber/messages) NDJSON stream for the run — sources, Gherkin documents,
-  pickles, step definitions, hooks, and the full test-case/test-step lifecycle with statuses, durations, retry
-  attempts, and attachments. Without the config nothing is emitted and the runtime path is unchanged. Known deltas
-  from the reference stream are documented in `ExBdd.Messages`.
-- **Markdown feature files** (#29). `*.feature.md` files ([Markdown with
-  Gherkin](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md)) are discovered alongside
-  `*.feature`: keyword headings, bullet-list steps, fenced-code docstrings, indented tables, code-span tags —
-  everything else is prose. Error locations and message locations reference the Markdown source lines.
-- **Retry** (#26). Retry failing scenarios with `config :ex_bdd, retry: n`, overridable per
-  scenario/examples/outline/rule/feature with `@retry-n` tags (most specific wins; `@retry-0` exempts). Each attempt
-  re-runs the full lifecycle with a fresh context (`context.retry_attempt`); undefined, ambiguous, and pending
-  scenarios never retry.
-- **Attachments** (#25). `ExBdd.attach/4` (plus `ExBdd.log/2` and `ExBdd.link/2`) attaches data to the current step
-  or hook from any step definition or hook. Failing steps list their scenario's attachments; with messages enabled
-  each attachment is emitted as an `attachment` envelope.
-- **Run-level, step-level, and named hooks** (#27). `before_all`/`after_all` run once per test run (lazily,
-  `@async`-safe, with the `before_all` context merged into every scenario); `before_step`/`after_step` bracket every
-  step, with `after_step` seeing the step's status; any hook takes `name:`, which shows up in failure output and
-  lifts the one-hook-per-kind-per-module limit.
-- **Pending and skipped step results** (#21). Steps and before hooks can return `:pending`/`{:pending, message}` —
-  halts the scenario and fails it with `ExBdd.PendingStepError` — or `:skipped`/`{:skipped, reason}` — halts without
-  failing (ExUnit has no runtime-skip API, so the summary counts it as passed). After hooks still run in both cases.
-- **Custom parameter types** (#23). Register domain types in support files with `use ExBdd.ParameterTypes` and
-  `parameter_type :flight, regexp: ~r/.../, transform: fn ... end`, then use `{flight}` in step patterns like any
-  built-in.
-- **Regular expression step definitions** (#24). The `step` macro accepts `~r//` regexes alongside cucumber
-  expressions; the regex must match the entire step text, and captures arrive in `context.args` as strings.
-- **The Rule keyword** (#19). Rules group scenarios with their own description, tags, and `Background:` (run order:
-  feature background → rule background → steps); `Example:` is accepted as a synonym for `Scenario:`.
-- **Backtick docstrings and media types** (#18). ` ``` ` works as an alternative docstring delimiter, and an
-  optional media type after the opening delimiter (e.g. ` ```json `) is available as `context.docstring_media_type`.
-- **Section descriptions** (#17). Free-form description text after `Background:`, `Scenario:`, `Scenario Outline:`,
-  and `Examples:` headers now parses (previously a parse error) and is captured on the structs, as is the
-  feature-level description.
+- **Cucumber Messages** (#28). Setting `config :ex_bdd, messages: "cucumber-messages.ndjson"` writes a complete [Cucumber Messages](https://github.com/cucumber/messages) NDJSON stream for the run — sources, Gherkin documents, pickles, step definitions, hooks, and the full test-case/test-step lifecycle with statuses, durations, retry attempts, and attachments. Without the config nothing is emitted and the runtime path is unchanged. Known deltas from the reference stream are documented in `ExBdd.Messages`.
+- **Markdown feature files** (#29). `*.feature.md` files ([Markdown with Gherkin](https://github.com/cucumber/gherkin/blob/main/MARKDOWN_WITH_GHERKIN.md)) are discovered alongside `*.feature`: keyword headings, bullet-list steps, fenced-code docstrings, indented tables, code-span tags — everything else is prose. Error locations and message locations reference the Markdown source lines.
+- **Retry** (#26). Retry failing scenarios with `config :ex_bdd, retry: n`, overridable per scenario/examples/outline/rule/feature with `@retry-n` tags (most specific wins; `@retry-0` exempts). Each attempt re-runs the full lifecycle with a fresh context (`context.retry_attempt`); undefined, ambiguous, and pending scenarios never retry.
+- **Attachments** (#25). `ExBdd.attach/4` (plus `ExBdd.log/2` and `ExBdd.link/2`) attaches data to the current step or hook from any step definition or hook. Failing steps list their scenario's attachments; with messages enabled each attachment is emitted as an `attachment` envelope.
+- **Run-level, step-level, and named hooks** (#27). `before_all`/`after_all` run once per test run (lazily, `@async`-safe, with the `before_all` context merged into every scenario); `before_step`/`after_step` bracket every step, with `after_step` seeing the step's status; any hook takes `name:`, which shows up in failure output and lifts the one-hook-per-kind-per-module limit.
+- **Pending and skipped step results** (#21). Steps and before hooks can return `:pending`/`{:pending, message}` — halts the scenario and fails it with `ExBdd.PendingStepError` — or `:skipped`/`{:skipped, reason}` — halts without failing (ExUnit has no runtime-skip API, so the summary counts it as passed). After hooks still run in both cases.
+- **Custom parameter types** (#23). Register domain types in support files with `use ExBdd.ParameterTypes` and `parameter_type :flight, regexp: ~r/.../, transform: fn ... end`, then use `{flight}` in step patterns like any built-in.
+- **Regular expression step definitions** (#24). The `step` macro accepts `~r//` regexes alongside cucumber expressions; the regex must match the entire step text, and captures arrive in `context.args` as strings.
+- **The Rule keyword** (#19). Rules group scenarios with their own description, tags, and `Background:` (run order: feature background → rule background → steps); `Example:` is accepted as a synonym for `Scenario:`.
+- **Backtick docstrings and media types** (#18). ` ``` ` works as an alternative docstring delimiter, and an optional media type after the opening delimiter (e.g. ` ```json `) is available as `context.docstring_media_type`.
+- **Section descriptions** (#17). Free-form description text after `Background:`, `Scenario:`, `Scenario Outline:`, and `Examples:` headers now parses (previously a parse error) and is captured on the structs, as is the feature-level description.
 
 ### Bug Fixes
 
-- **Ambiguous steps are now detected** (#20). A step matching more than one definition previously executed an
-  arbitrary first match and passed silently; it now raises `ExBdd.AmbiguousStepError` listing every matching pattern
-  with its `file:line`.
-- **Step failure stack traces point at the feature file** (#22). The first frame of a failing step's trace is now
-  `feature_file:step_line`, followed by the step definition; internal runtime frames are filtered out.
+- **Ambiguous steps are now detected** (#20). A step matching more than one definition previously executed an arbitrary first match and passed silently; it now raises `ExBdd.AmbiguousStepError` listing every matching pattern with its `file:line`.
+- **Step failure stack traces point at the feature file** (#22). The first frame of a failing step's trace is now `feature_file:step_line`, followed by the step definition; internal runtime frames are filtered out.
 - The parser no longer hangs on a feature file that ends in description text.
-- `ExBdd.Hooks.collect_hooks/1` now finds hook modules compiled into the application but not yet loaded (previously
-  they were silently dropped).
-- Running discovery more than once in the same VM no longer crashes on already-loaded step files or silently drops
-  hooks and parameter types — `ExBdd.Discovery` now caches each file's modules for the passes where
-  `Code.require_file/1` returns `nil`. A step or support file loaded by something other than discovery (where the
-  modules are unknowable) now raises a clear error instead of yielding an empty registry.
+- `ExBdd.Hooks.collect_hooks/1` now finds hook modules compiled into the application but not yet loaded (previously they were silently dropped).
+- Running discovery more than once in the same VM no longer crashes on already-loaded step files or silently drops hooks and parameter types — `ExBdd.Discovery` now caches each file's modules for the passes where `Code.require_file/1` returns `nil`. A step or support file loaded by something other than discovery (where the modules are unknowable) now raises a clear error instead of yielding an empty registry.
 - `context.docstring_media_type` now substitutes scenario outline placeholders, like the docstring content does.
 
 ### Improvements
 
-- The emitted `gherkinDocument` carries source comments, per-tag source lines, and docstring delimiter styles (new
-  parser fields; published struct shapes unchanged), and step statuses follow CCK semantics — e.g. unexecuted steps
-  after a failure report `UNDEFINED`/`AMBIGUOUS` when they'd have been, rather than blanket `SKIPPED`.
-- Generated feature modules no longer embed the step registry and hook list in their AST; both live in
-  `:persistent_term` under per-compilation keys.
-- New `ExBdd.BehaviorCase` test harness (repo-internal) makes failing, pending, undefined, and ambiguous scenarios
-  assertable in the test suite, backed by vendored CCK fixtures.
+- The emitted `gherkinDocument` carries source comments, per-tag source lines, and docstring delimiter styles (new parser fields; published struct shapes unchanged), and step statuses follow CCK semantics — e.g. unexecuted steps after a failure report `UNDEFINED`/`AMBIGUOUS` when they'd have been, rather than blanket `SKIPPED`.
+- Generated feature modules no longer embed the step registry and hook list in their AST; both live in `:persistent_term` under per-compilation keys.
+- New `ExBdd.BehaviorCase` test harness (repo-internal) makes failing, pending, undefined, and ambiguous scenarios assertable in the test suite, backed by vendored CCK fixtures.
 - Bumped Credo to 1.7.19 for Elixir 1.20 compatibility.
 
 ## v0.9.1 (2026-05-12)
 
 ### Bug Fixes
 
-- **Gherkin parser: comment lines no longer drop scenarios.** Previously, a `# …` line between Background and the
-  first Scenario, between scenarios, between steps, or between a tag and the following `Scenario:` / `Examples:`
-  keyword caused **scenarios in the file to be silently dropped**, with no error raised. The parser now recognizes
-  `#`-prefixed lines as skippable wherever blank lines are valid (including interspersed within tag groups).
-  Comments inside docstrings remain content (unchanged); comments inside data tables and trailing inline comments
-  are still not supported.
-- **Parser no longer silently truncates on partial parses.** `ExBdd.Gherkin.Parser.parse/1` used to return a partial
-  feature when the parser stopped before end of file — masking exactly the kind of bug above. It now raises
-  `ExBdd.Gherkin.ParseError` if any non-whitespace content remains unconsumed.
+- **Gherkin parser: comment lines no longer drop scenarios.** Previously, a `# …` line between Background and the first Scenario, between scenarios, between steps, or between a tag and the following `Scenario:` / `Examples:` keyword caused **scenarios in the file to be silently dropped**, with no error raised. The parser now recognizes `#`-prefixed lines as skippable wherever blank lines are valid (including interspersed within tag groups). Comments inside docstrings remain content (unchanged); comments inside data tables and trailing inline comments are still not supported.
+- **Parser no longer silently truncates on partial parses.** `ExBdd.Gherkin.Parser.parse/1` used to return a partial feature when the parser stopped before end of file — masking exactly the kind of bug above. It now raises `ExBdd.Gherkin.ParseError` if any non-whitespace content remains unconsumed.
 
 ### Improvements
 
-- **Empty-feature warning.** `ExBdd.Compiler` now emits `IO.warn` if a feature file parses to zero scenarios — a
-  defensive net for parser regressions of the shape above. The warning fires when `ExBdd.compile_features!/1` runs
-  (typically from `test/test_helper.exs` at `mix test` time). **Heads-up for `mix test --warnings-as-errors`:**
-  projects that check in scaffold `.feature` files with no scenarios will trip this and abort the test suite until
-  at least one scenario is added. (`mix compile --warnings-as-errors` is unaffected — the warning is not emitted
-  during `.ex` compilation.)
+- **Empty-feature warning.** `ExBdd.Compiler` now emits `IO.warn` if a feature file parses to zero scenarios — a defensive net for parser regressions of the shape above. The warning fires when `ExBdd.compile_features!/1` runs (typically from `test/test_helper.exs` at `mix test` time). **Heads-up for `mix test --warnings-as-errors`:** projects that check in scaffold `.feature` files with no scenarios will trip this and abort the test suite until at least one scenario is added. (`mix compile --warnings-as-errors` is unaffected — the warning is not emitted during `.ex` compilation.)
 
 ## v0.9.0 (2026-02-10)
 
@@ -300,8 +194,7 @@ feature below lives in the [guides](https://hexdocs.pm/ex_bdd).
 - **Elixir 1.20 Compatibility**: Pin operators in bitstring size specifiers for forward compatibility
 - **CI Pipeline**: Added GitHub Actions workflow with Elixir 1.19/OTP 28 and Elixir 1.20-rc allow-failure job
 - **Precommit Alias**: `mix precommit` now includes `credo --strict`
-- **Error Handling**: Improved discovery error propagation — syntax errors in step files and hooks are no longer
-  silenced
+- **Error Handling**: Improved discovery error propagation — syntax errors in step files and hooks are no longer silenced
 - **Bumped Credo** to 1.7.16
 
 ## v0.8.0 (2025-11-29)
@@ -378,8 +271,7 @@ step "I click/tap the button", context do
 
 ### Breaking Changes
 
-- **Compiled Expression Format**: `Expression.compile/1` now returns an AST list instead of `{Regex.t(),
-  [function]}` tuple
+- **Compiled Expression Format**: `Expression.compile/1` now returns an AST list instead of `{Regex.t(), [function]}` tuple
   - The `match/2` function signature and return values are unchanged
   - Direct users of `compile/1` return value will need updates
 
@@ -395,8 +287,7 @@ step "I click/tap the button", context do
 
 ### Improvements
 
-- **Descriptive Hook Function Names**: Hook functions now use readable names like `before_scenario_database` instead
-  of numeric IDs
+- **Descriptive Hook Function Names**: Hook functions now use readable names like `before_scenario_database` instead of numeric IDs
 - **Duplicate Hook Detection**: Compile-time error when defining the same hook twice
 - **Updated Dependencies**: mix_test_watch 1.4.0, credo, ex_doc
 
@@ -405,8 +296,7 @@ step "I click/tap the button", context do
 ### New Features
 
 - **Enhanced Error Formatting**: Significantly improved error messages for better debugging experience
-  - Added scenario line numbers to error messages with clickable file:line format (e.g.,
-    `test/features/example.feature:9`)
+  - Added scenario line numbers to error messages with clickable file:line format (e.g., `test/features/example.feature:9`)
   - Display contextual information including feature file path and scenario name
   - Show step execution history with clear pass/fail indicators
   - Improved PhoenixTest HTML element formatting with proper indentation
@@ -462,8 +352,7 @@ step "I click/tap the button", context do
 
 ### Complete Architecture Redesign
 
-This release completely redesigns the ExBdd library to follow Ruby Cucumber conventions with auto-discovery of
-features and step definitions.
+This release completely redesigns the ExBdd library to follow Ruby Cucumber conventions with auto-discovery of features and step definitions.
 
 #### Breaking Changes
 
@@ -503,45 +392,45 @@ features and step definitions.
    # Old structure
    test/my_feature_test.exs
 
-# New structure
-test/features/my_feature.feature
-test/features/step_definitions/my_steps.exs
-```
+   # New structure
+   test/features/my_feature.feature
+   test/features/step_definitions/my_steps.exs
+   ```
 
 2. Update step definitions:
    ```elixir
    # Old
    defmodule MyFeatureTest do
-   use ExBdd, feature: "my_feature.feature"
+     use ExBdd, feature: "my_feature.feature"
 
-defstep "I do something", context do
-{:ok, context}
-end
-end
+     defstep "I do something", context do
+       {:ok, context}
+     end
+   end
 
-# New
-defmodule MySteps do
-use ExBdd.StepDefinition
+   # New
+   defmodule MySteps do
+     use ExBdd.StepDefinition
 
-step "I do something", context do
-{:ok, context}
-end
-end
-```
+     step "I do something", context do
+       {:ok, context}
+     end
+   end
+   ```
 
 3. Update test_helper.exs:
    ```elixir
    # Old
    ExUnit.start()
 
-# New
-ExUnit.start()
-ExBdd.compile_features!()
-```
+   # New
+   ExUnit.start()
+   ExBdd.compile_features!()
+   ```
 
 ## v0.2.0 (2025-05-23)
 
-New Features
+ New Features
 
   1. Shared Steps Support (Major Feature)
     - Added ExBdd.SharedSteps module for creating reusable step definitions
@@ -550,7 +439,7 @@ New Features
     - Maintains proper error reporting with accurate line numbers
     - Full test coverage with integration tests
 
-Breaking Changes
+  Breaking Changes
 
   1. Step Return Value Handling (Aligns with ExUnit)
     - Maps now merge into context instead of replacing it
@@ -559,7 +448,7 @@ Breaking Changes
     - Added support for keyword list return values
     - Valid returns: :ok, map, keyword_list, {:ok, map_or_keyword_list}, {:error, reason}
 
-Improvements
+  Improvements
 
   1. Code Quality
     - Eliminated major duplication in Gherkin parser (68 lines removed, 16% reduction)
@@ -571,15 +460,15 @@ Improvements
     - More idiomatic Elixir patterns throughout
     - Cleaner API that matches ExUnit conventions
 
-Infrastructure
+  Infrastructure
 
   1. Release Automation
     - Added scripts/release.sh for automated releases
     - Improved release process documentation
 
-Migration Guide
+  Migration Guide
 
-For v0.1.0 users upgrading to v0.2.0:
+  For v0.1.0 users upgrading to v0.2.0:
 
   1. Step return values:
     - Change nil returns to :ok
