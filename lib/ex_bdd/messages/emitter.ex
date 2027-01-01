@@ -124,7 +124,7 @@ defmodule ExBdd.Messages.Emitter do
   end
 
   @doc false
-  @typedoc "The per-step message reference a step threads through its events. Nil when messages are off."
+  @typedoc false
   @type step_message :: StepEvents.message() | nil
 
   @spec step_message(map() | nil, TestCase.test_step()) :: step_message()
