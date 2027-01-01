@@ -179,22 +179,24 @@ readme-index: ./rhino md readme-index validate
 
 ## Live and network checks
 
-Each check below reads data from outside the repository. Its owner is the repository maintainer. A network outage is not
-a pass: rerun the check when the service returns, as `AGENTS.md` requires.
+Each check below reads data from outside the repository. Each row names its owner, scope, and failure handling. The
+owner is the repository maintainer in every case. A network outage is not a pass: rerun the check when the service
+returns, as `AGENTS.md` requires.
 
-- **`check_cck.exs`** (elixir-entries job, outside the registry). Scope: the pinned Compatibility Kit fixture revision,
-  looked up on GitHub. Failure: the job fails and names the revision; a drift check against `main` is a separate
-  maintenance run.
-- **`hex-audit`** (`mix hex.audit`). Scope: locked Hex dependencies, against Hex advisories. Failure: the entry fails on
-  a retired or vulnerable package; fix it by upgrading or pinning, or add a dated record to
-  [security waivers](security-waivers.md) with the owner's approval.
-- **`deps-audit`** (`mix deps.audit`). Scope: locked Hex dependencies, against the Elixir advisory database that
-  mix_audit fetches. Failure: as for `hex-audit`.
-- **`js-audit`** (`pnpm audit --audit-level=low`). Scope: locked Node dependencies, against npm advisories. Failure: as
-  for `hex-audit`; the `overrides` in pnpm-workspace.yaml pin the transitive packages that carry an advisory.
-- **`pip-audit`** (`uv run --locked bash scripts/check-pip-audit.sh`). Scope: the locked Python tooling, exported with
-  its hashes, against advisories. Failure: as for `hex-audit`; the uv overrides are listed in
-  [security waivers](security-waivers.md).
+- **`check_cck.exs`** (elixir-entries job, outside the registry). Owner: the repository maintainer. Scope: the pinned
+  Compatibility Kit fixture revision, looked up on GitHub. Failure: the job fails and names the revision; a drift check
+  against `main` is a separate maintenance run.
+- **`hex-audit`** (`mix hex.audit`). Owner: the repository maintainer. Scope: locked Hex dependencies, against Hex
+  advisories. Failure: the entry fails on a retired or vulnerable package; fix it by upgrading or pinning, or add a
+  dated record to [security waivers](security-waivers.md) with the owner's approval.
+- **`deps-audit`** (`mix deps.audit`). Owner: the repository maintainer. Scope: locked Hex dependencies, against the
+  Elixir advisory database that mix_audit fetches. Failure: as for `hex-audit`.
+- **`js-audit`** (`pnpm audit --audit-level=low`). Owner: the repository maintainer. Scope: locked Node dependencies,
+  against npm advisories. Failure: as for `hex-audit`; the `overrides` in pnpm-workspace.yaml pin the transitive
+  packages that carry an advisory.
+- **`pip-audit`** (`uv run --locked bash scripts/check-pip-audit.sh`). Owner: the repository maintainer. Scope: the
+  locked Python tooling, exported with its hashes, against advisories. Failure: as for `hex-audit`; the uv overrides are
+  listed in [security waivers](security-waivers.md).
 
 ## Not applicable
 
