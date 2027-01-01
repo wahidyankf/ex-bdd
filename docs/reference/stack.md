@@ -10,10 +10,14 @@ this page repeats them so a reader can compare them in one place.
 - The pull-request matrix covers exact patch pairs: Elixir 1.18.0 on OTP 26.2.5.21, Elixir 1.19.7 on OTP 28.5.0.11,
   Elixir 1.20.5 on OTP 28.5.0.11, and Elixir 1.20.5 on OTP 29.2, the pair that matches `.mise.toml`. Each pin was a
   release at least seven days old when it was set.
-- Hex dependencies are pinned exactly in `mix.exs`, and `mix.lock` records the same versions.
-  - Runtime, visible to consumers: `nimble_parsec` 1.4.2, and `igniter` 0.8.4 as an optional dependency.
+- Development and test Hex dependencies are pinned exactly in `mix.exs`, and `mix.lock` records the same versions.
   - Development and test only: `ex_doc` 0.40.4, `credo` 1.7.19, `mix_test_watch` 1.4.0, `dialyxir` 1.4.9, `mix_audit`
     2.1.5, and `yaml_elixir` 2.13.1.
+- Runtime dependencies are ranges in `mix.exs`, so a consumer can resolve a compatible version. `mix.lock` still records
+  the locked versions: `nimble_parsec` 1.4.2, and `igniter` 0.8.4 as an optional dependency.
+  - Recorded exception: this is the one exception to the exact-pin rule, and it covers only ex-bdd's runtime
+    dependencies. The declared ranges are `nimble_parsec` `~> 1.4` and `igniter` `~> 0.8.3` (optional). The owner
+    decided it on 2027-01-01. Every other dependency stays exact.
 - Dialyzer runs through `mix dialyzer`, in the `dialyzer` gate and the `typecheck` alias. Its options are in `mix.exs`.
 - Sobelow is not applicable: the library ships no web application.
 

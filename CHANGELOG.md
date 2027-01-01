@@ -2,12 +2,6 @@
 
 ## Unreleased
 
-### Breaking Changes
-
-- The Hex dependency pins are now exact: `nimble_parsec` is `== 1.4.2` (was `~> 1.4`), and optional `igniter`
-  is `== 0.8.4` (was `~> 0.8.3`). A consuming project that requires any other version of either, such as
-  `igniter ~> 0.8.5`, no longer resolves.
-
 ### Changed
 
 - The Elixir toolchain pin moves to 1.20.5 on OTP 29.2. The pull-request matrix tests exact patch pairs: 1.18.0 on OTP
