@@ -52,12 +52,16 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`mix-docs`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: the public docs in the dev
   environment, warnings fatal. Test location: none in the repository; ExDoc reads the public modules and docs/ guides.
 - **`mix-test`** (pull-request, main; CI job mix-test; main job main-surface). Scope: unit tests: every test not tagged
-  integration or e2e, at the 99% floor. Test location: test/ex_bdd/ and test/features/.
+  integration, at the 99% floor. Test location: test/ex_bdd/ and test/features/.
 - **`mix-test-integration`** (pull-request, main; CI job mix-test-integration; main job main-surface). Scope: tests
   tagged integration. Test location: test/integration/.
 - **`behaviour-coverage`** (pull-request, main; CI job documents; main job main-surface). Scope: the specs/behaviours
   corpus and its bindings. Test location: specs/behaviours/ with test/ex_bdd/behavior/.
-- **`test-e2e`** (main; main job main-surface). Scope: the consumer-project suite. Test location: test/e2e/.
+- **`exemption-proofs`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked feature
+  file under specs/, the test each exemption names, and specs/e2e-exemption-reasons.tsv. Test location:
+  scripts/lib/exemption-proofs.test.mjs.
+- **`exemption-proofs-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the exemption-proof
+  check's own tests. Test location: scripts/lib/exemption-proofs.test.mjs.
 - **`repo-config`** (pull-request, main; CI job documents; main job main-surface). Scope: repo-config.yml against its
   schema. Test location: repo-config.yml, checked by the rhino schema.
 - **`gate-registry`** (pull-request, main; CI job documents; main job main-surface). Scope: the registry's surface
@@ -146,7 +150,8 @@ mix-docs: env MIX_ENV=dev mix docs --warnings-as-errors
 mix-test: mix test --cover --exclude integration
 mix-test-integration: mix test:integration
 behaviour-coverage: ./rhino behaviour coverage validate
-test-e2e: mix test:e2e
+exemption-proofs: node scripts/check-exemption-proofs.mjs
+exemption-proofs-tests: node --test scripts/lib/exemption-proofs.test.mjs
 repo-config: ./rhino repo-config validate
 gate-registry: ./rhino gate validate
 gate-wiring: ./rhino gate wiring validate
@@ -197,6 +202,9 @@ returns, as `AGENTS.md` requires.
 - **`pip-audit`** (`uv run --locked bash scripts/check-pip-audit.sh`). Owner: the repository maintainer. Scope: the
   locked Python tooling, exported with its hashes, against advisories. Failure: as for `hex-audit`; the uv overrides are
   listed in [security waivers](security-waivers.md).
+- **`hex-package`** (`bash scripts/check-package.sh`). Owner: the repository maintainer. Scope: the locked Hex
+  dependencies, resolved from the Hex registry before the package is built. Failure: the entry fails, also when the
+  registry cannot be reached; rerun it when the registry returns, or fix the lock or the package list it names.
 
 ## Not applicable
 

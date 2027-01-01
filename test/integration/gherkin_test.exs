@@ -90,6 +90,23 @@ defmodule ExBdd.Gherkin.ParserTest do
     end
 
     # @scenario specs/behaviours/gherkin_parse.feature: parse reads a feature's name, tags, and scenarios
+    test "reads a tagged feature's name, tags, and scenarios" do
+      gherkin = """
+      @parsed
+      Feature: Parsed feature
+        Scenario: first
+          Given a step
+        Scenario: second
+          Given another step
+      """
+
+      feature = Parser.parse(gherkin)
+
+      assert feature.name == "Parsed feature"
+      assert feature.tags == ["parsed"]
+      assert Enum.map(feature.scenarios, & &1.name) == ["first", "second"]
+    end
+
     test "parses a feature file with multiple scenarios" do
       gherkin = """
       Feature: Multiple scenarios
@@ -167,7 +184,6 @@ defmodule ExBdd.Gherkin.ParserTest do
   end
 
   describe "parse/1 with Scenario Outlines" do
-    # @scenario specs/behaviours/scenario_outline.feature: Adding numbers
     test "parses a simple scenario outline with one Examples block" do
       gherkin = """
       Feature: Calculator
@@ -252,7 +268,6 @@ defmodule ExBdd.Gherkin.ParserTest do
       assert ex2.table_body == [["-1", "-2", "-3"]]
     end
 
-    # @scenario specs/behaviours/scenario_outline.feature: Tagged example
     test "parses scenario outline with tagged Examples blocks" do
       gherkin = """
       Feature: Calculator
@@ -313,7 +328,6 @@ defmodule ExBdd.Gherkin.ParserTest do
       assert outline.name == "Outline scenario"
     end
 
-    # @scenario specs/behaviours/advanced_features.feature: Placeholders fill a docstring and a data table
     test "parses scenario outline with docstring containing placeholder" do
       gherkin = """
       Feature: Templates
@@ -337,7 +351,6 @@ defmodule ExBdd.Gherkin.ParserTest do
       assert step.docstring == "Hello <name>!"
     end
 
-    # @scenario specs/behaviours/advanced_features.feature: Use data table in a step
     test "parses scenario outline with datatable containing placeholder" do
       gherkin = """
       Feature: Tables
@@ -919,6 +932,22 @@ defmodule ExBdd.Gherkin.ParserTest do
     end
 
     # @scenario specs/behaviours/gherkin_parse.feature: parse reports a malformed table row with its path and line
+    test "a ragged table row parse error names its file, line, and column" do
+      gherkin = """
+      Feature: Malformed table
+        Scenario: short row
+          Given a table:
+            | a | b |
+            | only one |
+      """
+
+      error =
+        assert_raise ExBdd.Gherkin.ParseError, fn -> Parser.parse(gherkin, "broken.feature") end
+
+      message = Exception.message(error)
+      assert String.starts_with?(message, "Gherkin parse error at broken.feature:5:7")
+    end
+
     test "a ragged table row parse error reports its true line" do
       gherkin = """
 
@@ -952,7 +981,6 @@ defmodule ExBdd.Gherkin.ParserTest do
   end
 
   describe "parse/1 empty data table cells" do
-    # @scenario specs/behaviours/advanced_features.feature: A blank table cell arrives as an empty string
     test "keeps an empty cell in its column" do
       gherkin = """
       Feature: Tables

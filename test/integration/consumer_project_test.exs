@@ -1,11 +1,13 @@
-defmodule ExBdd.E2E.ConsumerProjectTest do
-  # End-to-end proof at the consumer boundary. A fresh Mix project under TMPDIR depends on
+defmodule ExBdd.Integration.ConsumerProjectTest do
+  # Integration proof at the consumer boundary. A fresh Mix project under TMPDIR depends on
   # this checkout by path, runs `mix ex_bdd.install`, and runs `mix test` over one plain
   # feature file and one Markdown feature file. Every dependency is a path dependency on the
   # deps directory of this checkout, so the run makes no network request.
   use ExUnit.Case, async: false
 
-  @moduletag :e2e
+  # This file carries no scenario annotation: repo-config.yml also lists it under the e2e level, where an annotation would
+  # make the two exemptions stale. Each scenario it proves names its test in an alternative-proof line instead.
+  @moduletag :integration
   @moduletag timeout: 900_000
 
   @repo Path.expand("../..", __DIR__)
@@ -94,7 +96,6 @@ defmodule ExBdd.E2E.ConsumerProjectTest do
     %{dir: dir, install: install, tests: tests}
   end
 
-  # @scenario specs/behaviours/install.feature: mix ex_bdd.install wires test_helper.exs and mix.exs
   test "mix ex_bdd.install wires test_helper.exs and mix.exs", %{dir: dir, install: install} do
     {output, status} = install
     assert status == 0, output
@@ -110,7 +111,6 @@ defmodule ExBdd.E2E.ConsumerProjectTest do
     assert mix_exs =~ "~r/features\\/support/"
   end
 
-  # @scenario specs/behaviours/markdown_feature_files.feature: Markdown features are found and run like plain ones
   test "Markdown features are found and run like plain ones",
        %{tests: tests} do
     {output, status} = tests

@@ -208,8 +208,6 @@ defmodule ExBdd.DiscoveryTest do
       end
     end
 
-    # @scenario specs/behaviours/shared_steps_integration.feature: Shared steps with different parameters
-    # @scenario specs/behaviours/shared_steps_integration.feature: Using shared authentication steps
     test "combines steps from multiple modules" do
       temp_dir = Path.join(System.tmp_dir(), "multi_module_#{:rand.uniform(10_000)}")
       step_dir = Path.join(temp_dir, "steps")

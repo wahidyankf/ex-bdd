@@ -81,7 +81,7 @@ jobs:
             --entry word-budget --entry internal-links --entry mermaid \
             --entry md-naming --entry md-frontmatter --entry md-heading-hierarchy --entry readme-index --entry directory-map \
             --entry repo-config --entry gate-registry --entry gate-wiring \
-            --entry behaviour-coverage \
+            --entry behaviour-coverage --entry exemption-proofs --entry exemption-proofs-tests \
             --entry tracked-paths --entry tracked-paths-tests \
             --entry semgrep --entry semgrep-tests --entry pip-audit \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
@@ -347,7 +347,7 @@ jobs:
       - run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix validate
 
   # The main surface, after a push to main. It runs every registry entry with a main
-  # run-on, which repeats the pull-request entries on the merged tree and adds test-e2e.
+  # run-on, which repeats the pull-request entries on the merged tree.
   main-surface:
     name: Main surface
     if: github.event_name == 'push'

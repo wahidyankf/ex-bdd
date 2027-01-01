@@ -31,7 +31,6 @@ mix deps.get                      # Hex dependencies
 mix precommit                     # format, strict Credo, unused dependencies, tests
 mix validate                      # the CI and release checks
 mix test:integration              # test/integration/
-mix test:e2e                      # test/e2e/, a consumer project; runs on main
 ./rhino gate list                 # the declared surfaces and entries
 ./rhino gate run --surface pull-request --base <sha> --head <sha>
 ```

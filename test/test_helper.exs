@@ -1,6 +1,5 @@
 # Integration tests live under test/integration/ and run only with `--include integration`.
-# End-to-end tests live under test/e2e/ and run only with `--include e2e`.
-ExUnit.configure(exclude: [:integration, :e2e])
+ExUnit.configure(exclude: [:integration])
 
 # The repository-owned hermeticity check (Tools.Credo.HermeticUnitTest) is loaded here, so
 # its unit tests in test/tools/ call it without reading any file themselves.

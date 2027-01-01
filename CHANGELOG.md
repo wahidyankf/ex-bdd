@@ -15,10 +15,13 @@
   front matter, Markdown heading hierarchy, and README indexes.
 - Reference pages in `docs/reference/`: the gate inventory, the stack pins, and the security waivers.
 - The `mix-docs` gate runs `mix docs --warnings-as-errors` in the dev environment on pull requests and main.
+- The `exemption-proofs` gate fails when an `@e2e-exempt` scenario names a test that does not exist, and
+  `specs/e2e-exemption-reasons.tsv` lists every exemption reason.
 
 ### Removed
 
 - The Python npm retirement script and its test.
+- The end-to-end test level and its gate. A library has none; the consumer-project test runs with the integration tests.
 
 ## v0.1.0 (2026-10-29)
 

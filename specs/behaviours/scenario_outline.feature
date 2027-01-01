@@ -1,7 +1,7 @@
 Feature: Scenario Outline Support
 
   # Behaviour: BH-26
-  # Exemption(e2e): outline expansion reaches a run only through the parser; alternative-proof: test:integration
+  # Exemption(e2e): outline expansion reaches a run only through the parser; alternative-proof: test/integration/behavior/rules_and_outlines_test.exs::every row of every Examples block runs with its own values
   @e2e-exempt
   Scenario Outline: Adding numbers
     Given I have number <a>
@@ -20,7 +20,7 @@ Feature: Scenario Outline Support
 
   # Behaviour: BH-27
   @tagged-outline
-  # Exemption(e2e): outline expansion reaches a run only through the parser; alternative-proof: test:integration
+  # Exemption(e2e): outline expansion reaches a run only through the parser; alternative-proof: test/integration/behavior/rules_and_outlines_test.exs::the rows of tagged Examples blocks run with their block's tag
   @e2e-exempt
   Scenario Outline: Tagged example
     Given I have value <value>

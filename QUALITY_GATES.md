@@ -12,7 +12,7 @@ C6 stays open because `main` repeats pull-request checks.
 - `commit-msg`: the commit-message format lint.
 - `pre-push`: the leak scan over the pushed range only.
 - `pull-request`: every other check, as parallel jobs under one `quality-gate` aggregate.
-- `main`: after a push to `main`; it repeats most pull-request checks and is the only place `test:e2e` runs.
+- `main`: after a push to `main`; it repeats most pull-request checks.
 - `scheduled`: no gates, no workflow.
 
 Every entry, its command, and its test location are in the [gate inventory](docs/reference/gate-inventory.md). Audit
@@ -20,11 +20,14 @@ waivers and dependency overrides are in [security waivers](docs/reference/securi
 
 ## Targets
 
-This repository defines the four standard targets: `test:quick`, `test:integration`, `test:e2e`, and
-`test:behaviour:coverage`. `test:quick` runs `typecheck` (compile with warnings as errors, then Dialyzer), `lint`,
-`test:unit`, and `test:behaviour:coverage` in that order. `test:integration` runs on the pull request and `main` through
-`mix-test-integration`; a corpus scenario tagged `@integration` runs only there. `test:e2e` runs on `main` only;
-`consumer_project_test.exs` builds a fresh consumer project.
+This repository defines three of the standard targets: `test:quick`, `test:integration`, and `test:behaviour:coverage`.
+It is a library, so it has no end-to-end target and no alias for one. `test:quick` runs `typecheck` (compile with
+warnings as errors, then Dialyzer), `lint`, `test:unit`, and `test:behaviour:coverage` in that order. `test:integration`
+runs on the pull request and `main` through `mix-test-integration`; a corpus scenario tagged `@integration` runs only
+there. `consumer_project_test.exs`, which builds a fresh consumer project, is one of its tests.
+
+Every scenario is `@e2e-exempt`. Its comment gives the reason and names the test that proves it instead. The
+`exemption-proofs` gate fails when a named test is gone, and `specs/e2e-exemption-reasons.tsv` lists every reason.
 
 ## The Test and Gate Contract
 

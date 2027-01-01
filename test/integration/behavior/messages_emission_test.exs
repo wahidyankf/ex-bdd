@@ -275,7 +275,6 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
 
   # --- Tests ---
 
-  # @scenario specs/behaviours/messages_stream.feature: ExBdd.Messages builders produce Cucumber Messages envelopes
   # @scenario specs/behaviours/simple.feature: Runs a simple step
   test "a passing run emits the full stream in order" do
     run =
@@ -514,7 +513,6 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     assert {"a step nobody defined", "UNDEFINED"} in finished_steps(run_2.messages)
   end
 
-  # @scenario specs/behaviours/hook_outcomes.feature: An after_all that raises fails the run after all hooks ran
   test "a failing after_all hook fails the run in testRunFinished even when every scenario passed" do
     path =
       Path.join(
@@ -554,8 +552,6 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     assert run_finished["success"] == false
   end
 
-  # @scenario specs/behaviours/runner_outcomes.feature: A missing or an ambiguous step fails the run with its location
-  # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried
   test "undefined and ambiguous steps get their statuses and definition ids" do
     run =
       run_messages(
@@ -1130,6 +1126,27 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
 
     {ids, _refs} = walk_ids(run.messages)
     assert Enum.uniq(ids) == ids
+  end
+
+  # @scenario specs/behaviours/messages_stream.feature: ExBdd.Messages builders produce Cucumber Messages envelopes
+  test "the builders and a run both produce Cucumber Messages envelopes" do
+    built = ExBdd.Messages.test_run_started("run-1", ExBdd.Messages.timestamp(0))
+
+    assert %{testRunStarted: %{id: "run-1"}} = built
+    assert Map.keys(built) == [:testRunStarted]
+
+    run =
+      run_messages(
+        """
+        Feature: envelopes
+          Scenario: a passing run
+            Given a passing step
+        """,
+        steps: [Steps]
+      )
+
+    assert "testRunStarted" in envelope_types(run.messages)
+    assert "testRunFinished" in envelope_types(run.messages)
   end
 
   # @scenario specs/behaviours/messages_stream.feature: config messages writes the Cucumber Messages stream

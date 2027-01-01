@@ -17,6 +17,7 @@ defmodule ExBdd.Integration.VerificationTest do
         assert result.feature_count == 1
         assert result.scenario_count == 1
         assert result.step_count == 3
+        assert result.binding_count == 3
       end
     )
   end

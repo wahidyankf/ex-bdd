@@ -103,8 +103,10 @@ policies:
         - test/features/**
       integration:
         - test/integration/**/*_test.exs
+      # A library has no end-to-end suite, and every scenario is e2e-exempt. RHINO needs each level to match a file, so
+      # this points at the integration test that builds and runs a consumer project.
       e2e:
-        - test/e2e/**/*_test.exs
+        - test/integration/consumer_project_test.exs
 
 gates:
   composition:
@@ -412,13 +414,26 @@ gates:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
-    - id: test-e2e
+    - id: exemption-proofs
       type: check
       command:
-        executable: mix
+        executable: node
         args:
-          - literal: test:e2e
+          - literal: scripts/check-exemption-proofs.mjs
       run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: exemption-proofs-tests
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: --test
+          - literal: scripts/lib/exemption-proofs.test.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
     - id: repo-config
       type: check
