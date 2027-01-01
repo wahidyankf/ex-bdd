@@ -1,34 +1,10 @@
-defmodule ExBdd.Messages.Documents do
+defmodule ExBdd.Messages.PickleEnvelope do
   @moduledoc false
 
-  # Static envelopes built from feature files: source, gherkinDocument, and pickle. The public builders in
-  # ExBdd.Messages delegate here.
+  # The pickle envelope: one compiled scenario with its steps and arguments. The Gherkin AST types live here, so the
+  # definition builders in ExBdd.Messages.Static do not depend on them.
 
-  alias ExBdd.Gherkin.Markdown
   alias ExBdd.Gherkin.Pickles
-
-  @type pickle_input :: ExBdd.Gherkin.Pickle.t()
-
-  @gherkin_media_type "text/x.cucumber.gherkin+plain"
-  @markdown_media_type "text/x.cucumber.gherkin+markdown"
-
-  @spec source(String.t(), String.t()) :: ExBdd.Messages.envelope()
-  def source(uri, data) do
-    %{source: %{uri: uri, data: data, mediaType: media_type(uri)}}
-  end
-
-  defp media_type(uri) do
-    if Markdown.markdown_path?(uri) do
-      @markdown_media_type
-    else
-      @gherkin_media_type
-    end
-  end
-
-  @spec gherkin_document(String.t(), map(), [map()]) :: ExBdd.Messages.envelope()
-  def gherkin_document(uri, feature_node, comments) do
-    %{gherkinDocument: %{uri: uri, feature: feature_node, comments: comments}}
-  end
 
   @spec pickle(ExBdd.Gherkin.Pickle.t()) :: ExBdd.Messages.envelope()
   def pickle(%ExBdd.Gherkin.Pickle{} = pickle) do

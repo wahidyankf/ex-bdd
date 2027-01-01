@@ -30,6 +30,7 @@ defmodule ExBdd.Messages.Emitter do
   alias ExBdd.Messages
   alias ExBdd.Messages.HookBracket
   alias ExBdd.Messages.StaticEnvelopes
+  alias ExBdd.Messages.StepEvents
   alias ExBdd.RunCoordinator
   alias ExBdd.StepRegistry
   alias ExBdd.TestCase
@@ -123,47 +124,17 @@ defmodule ExBdd.Messages.Emitter do
   end
 
   @doc false
-  # Builds the per-step message reference the runner threads into a test
-  # step's execution: ids plus the monotonic start time for duration.
   @spec step_message(map() | nil, TestCase.test_step()) :: map() | nil
-  def step_message(nil, _test_step), do: nil
-
-  def step_message(session, test_step) do
-    %{
-      test_case_started_id: session.case_started_id,
-      test_step_id: Map.fetch!(session.step_ids, test_step.position),
-      started_at: :erlang.monotonic_time(:nanosecond)
-    }
-  end
+  def step_message(session, test_step), do: StepEvents.step_message(session, test_step)
 
   @doc false
   @spec step_started(map() | nil) :: :ok
-  def step_started(nil), do: :ok
-
-  def step_started(message) do
-    RunCoordinator.record_message(
-      {:step_started, message.test_case_started_id, message.test_step_id}
-    )
-
-    :ok
-  end
+  def step_started(message), do: StepEvents.step_started(message)
 
   @doc false
   @spec step_finished(map() | nil, Messages.status(), String.t() | nil) :: :ok
-  def step_finished(message, status, error_message \\ nil)
-
-  def step_finished(nil, _status, _error_message), do: :ok
-
-  def step_finished(message, status, error_message) do
-    duration = :erlang.monotonic_time(:nanosecond) - message.started_at
-
-    RunCoordinator.record_message(
-      {:step_finished, message.test_case_started_id, message.test_step_id, status, duration,
-       error_message}
-    )
-
-    :ok
-  end
+  def step_finished(message, status, error_message \\ nil),
+    do: StepEvents.step_finished(message, status, error_message)
 
   @doc false
   # Builds the around-callback `ExBdd.Hooks` uses to bracket each scenario hook

@@ -1,16 +1,38 @@
-defmodule ExBdd.Messages.Definitions do
+defmodule ExBdd.Messages.Static do
   @moduledoc false
 
+  # Static envelopes: source and gherkinDocument from feature files, and stepDefinition, parameterType, and hook
+  # from the run's definitions. Pickles live in ExBdd.Messages.PickleEnvelope. The public builders in ExBdd.Messages
+  # delegate here.
+
+  alias ExBdd.Gherkin.Markdown
   alias ExBdd.Messages.Fields
 
-  @type definition :: ExBdd.StepRegistry.Definition.t()
-  @type hook_kind :: ExBdd.Hooks.hook_type()
-  @type parameter_type_input :: %{required(:name) => String.t(), required(:regexp) => Regex.t()}
+  @gherkin_media_type "text/x.cucumber.gherkin+plain"
+  @markdown_media_type "text/x.cucumber.gherkin+markdown"
 
-  # Static envelopes built from step definitions, parameter types, and hooks. The public builders in
-  # ExBdd.Messages delegate here.
+  @spec source(String.t(), String.t()) :: ExBdd.Messages.envelope()
+  def source(uri, data) do
+    %{source: %{uri: uri, data: data, mediaType: media_type(uri)}}
+  end
 
-  @spec step_definition(String.t(), definition()) :: ExBdd.Messages.envelope()
+  defp media_type(uri) do
+    if Markdown.markdown_path?(uri) do
+      @markdown_media_type
+    else
+      @gherkin_media_type
+    end
+  end
+
+  @spec gherkin_document(String.t(), map(), [map()]) :: ExBdd.Messages.envelope()
+  def gherkin_document(uri, feature_node, comments) do
+    %{gherkinDocument: %{uri: uri, feature: feature_node, comments: comments}}
+  end
+
+  defdelegate pickle(pickle), to: ExBdd.Messages.PickleEnvelope
+
+  @spec step_definition(String.t(), ExBdd.StepRegistry.Definition.t()) ::
+          ExBdd.Messages.envelope()
   def step_definition(id, %ExBdd.StepRegistry.Definition{} = definition) do
     type =
       case definition.kind do
@@ -19,7 +41,7 @@ defmodule ExBdd.Messages.Definitions do
       end
 
     source_reference = %{
-      uri: Path.relative_to_cwd(definition.file),
+      uri: Fields.relative_uri(definition.file),
       location: %{line: definition.line}
     }
 
@@ -66,7 +88,7 @@ defmodule ExBdd.Messages.Definitions do
     }
   end
 
-  @spec hook(String.t(), hook_kind(), String.t() | nil, String.t() | nil, map()) ::
+  @spec hook(String.t(), ExBdd.Hooks.hook_type(), String.t() | nil, String.t() | nil, map()) ::
           ExBdd.Messages.envelope()
   def hook(id, type, tag, name, source_reference) do
     payload =

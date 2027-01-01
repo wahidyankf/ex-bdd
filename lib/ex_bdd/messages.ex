@@ -64,9 +64,8 @@ defmodule ExBdd.Messages do
   further per-sample divergences.
   """
 
-  alias ExBdd.Messages.Documents
-  alias ExBdd.Messages.Meta
   alias ExBdd.Messages.RunTime
+  alias ExBdd.Messages.Static
 
   @typedoc "A single-key envelope map, e.g. `%{pickle: %{...}}`."
   @type envelope :: %{required(atom()) => map()}
@@ -78,7 +77,7 @@ defmodule ExBdd.Messages do
   (`.feature.md`) get the MDG media type, everything else plain Gherkin.
   """
   @spec source(String.t(), String.t()) :: envelope()
-  defdelegate source(uri, data), to: ExBdd.Messages.Documents
+  defdelegate source(uri, data), to: ExBdd.Messages.Static
 
   @doc """
   Builds a `gherkinDocument` envelope from a compiled feature node.
@@ -88,14 +87,14 @@ defmodule ExBdd.Messages do
   """
   @spec gherkin_document(String.t(), map(), [map()]) :: envelope()
   def gherkin_document(uri, feature_node, comments \\ []) do
-    Documents.gherkin_document(uri, feature_node, comments)
+    Static.gherkin_document(uri, feature_node, comments)
   end
 
   @doc """
   Builds a `pickle` envelope from a `ExBdd.Gherkin.Pickle`.
   """
   @spec pickle(ExBdd.Gherkin.Pickle.t()) :: envelope()
-  defdelegate pickle(pickle), to: ExBdd.Messages.Documents
+  defdelegate pickle(pickle), to: ExBdd.Messages.Static
 
   @doc """
   Encodes an envelope as one NDJSON line (no trailing newline).
@@ -117,8 +116,8 @@ defmodule ExBdd.Messages do
   The runtime version and the OS type default to the running host; a caller may pass its own.
   """
   @spec meta(String.t(), {atom(), atom()}) :: envelope()
-  def meta(runtime_version \\ Meta.runtime_version(), os_type \\ :os.type()) do
-    Meta.build(runtime_version, os_type)
+  def meta(runtime_version \\ System.version(), os_type \\ :os.type()) do
+    RunTime.meta(runtime_version, os_type)
   end
 
   @doc """
@@ -128,7 +127,7 @@ defmodule ExBdd.Messages do
   working directory) and line.
   """
   @spec step_definition(String.t(), ExBdd.StepRegistry.Definition.t()) :: envelope()
-  defdelegate step_definition(id, definition), to: ExBdd.Messages.Definitions
+  defdelegate step_definition(id, definition), to: ExBdd.Messages.Static
 
   @doc """
   Builds a `stepDefinition` envelope from a pattern key and a source reference.
@@ -147,7 +146,7 @@ defmodule ExBdd.Messages do
           {:expression, String.t()} | {:regex, {String.t(), term()}},
           map()
         ) :: envelope()
-  defdelegate step_definition(id, kind, source_reference), to: ExBdd.Messages.Definitions
+  defdelegate step_definition(id, kind, source_reference), to: ExBdd.Messages.Static
 
   @doc """
   Builds a `parameterType` envelope from a custom parameter type definition.
@@ -159,26 +158,16 @@ defmodule ExBdd.Messages do
           required(:regexp) => Regex.t()
         }) ::
           envelope()
-  defdelegate parameter_type(id, definition), to: ExBdd.Messages.Definitions
+  defdelegate parameter_type(id, definition), to: ExBdd.Messages.Static
 
   @doc """
   Builds a `hook` envelope.
 
   `type` is a `ExBdd.Hooks` hook kind; `tag` and `name` may be nil.
   """
-  @spec hook(
-          String.t(),
-          :before_all
-          | :after_all
-          | :before_scenario
-          | :after_scenario
-          | :before_step
-          | :after_step,
-          String.t() | nil,
-          String.t() | nil,
-          map()
-        ) :: envelope()
-  defdelegate hook(id, type, tag, name, source_reference), to: ExBdd.Messages.Definitions
+  @spec hook(String.t(), ExBdd.Hooks.hook_type(), String.t() | nil, String.t() | nil, map()) ::
+          envelope()
+  defdelegate hook(id, type, tag, name, source_reference), to: ExBdd.Messages.Static
 
   @doc """
   Builds a `testRunStarted` envelope.

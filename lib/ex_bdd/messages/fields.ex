@@ -5,4 +5,8 @@ defmodule ExBdd.Messages.Fields do
   @spec put_present(map(), atom(), term()) :: map()
   def put_present(map, _key, nil), do: map
   def put_present(map, key, value), do: Map.put(map, key, value)
+
+  # The path of a source file as envelopes report it: relative to the working directory.
+  @spec relative_uri(Path.t()) :: String.t()
+  def relative_uri(path), do: Path.relative_to_cwd(path)
 end
