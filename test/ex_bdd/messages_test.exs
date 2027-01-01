@@ -125,6 +125,11 @@ defmodule ExBdd.MessagesTest do
       assert is_binary(meta.os.name)
       assert is_binary(meta.cpu.name)
     end
+
+    test "reports the running Elixir version when no runtime version is given" do
+      assert %{meta: %{runtime: runtime}} = Messages.meta()
+      assert runtime == %{name: "Elixir", version: System.version()}
+    end
   end
 
   describe "step_definition/2" do
