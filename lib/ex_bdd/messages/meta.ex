@@ -19,6 +19,10 @@ defmodule ExBdd.Messages.Meta do
     }
   end
 
+  @doc false
+  @spec runtime_version() :: String.t()
+  def runtime_version, do: System.version()
+
   defp implementation_version do
     case Application.spec(:ex_bdd, :vsn) do
       nil -> "unknown"

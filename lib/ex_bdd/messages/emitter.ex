@@ -48,7 +48,7 @@ defmodule ExBdd.Messages.Emitter do
   @deprecated "Configure messages with `config :ex_bdd, messages: path`; removed in 2.0"
   @spec configure(
           String.t(),
-          StaticEnvelopes.feature_compilations(),
+          [{map(), ExBdd.Gherkin.Pickles.Compilation.t()}],
           StepRegistry.t(),
           [tuple()],
           map(),
@@ -62,7 +62,7 @@ defmodule ExBdd.Messages.Emitter do
   # Called by ExBdd.Compiler. The registry carries the parameter types.
   @spec configure(
           String.t(),
-          StaticEnvelopes.feature_compilations(),
+          [{map(), ExBdd.Gherkin.Pickles.Compilation.t()}],
           StepRegistry.t(),
           [tuple()],
           non_neg_integer()
@@ -132,7 +132,7 @@ defmodule ExBdd.Messages.Emitter do
     %{
       test_case_started_id: session.case_started_id,
       test_step_id: Map.fetch!(session.step_ids, test_step.position),
-      started_at: System.monotonic_time(:nanosecond)
+      started_at: :erlang.monotonic_time(:nanosecond)
     }
   end
 
@@ -155,7 +155,7 @@ defmodule ExBdd.Messages.Emitter do
   def step_finished(nil, _status, _error_message), do: :ok
 
   def step_finished(message, status, error_message) do
-    duration = System.monotonic_time(:nanosecond) - message.started_at
+    duration = :erlang.monotonic_time(:nanosecond) - message.started_at
 
     RunCoordinator.record_message(
       {:step_finished, message.test_case_started_id, message.test_step_id, status, duration,

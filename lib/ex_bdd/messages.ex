@@ -64,7 +64,6 @@ defmodule ExBdd.Messages do
   further per-sample divergences.
   """
 
-  alias ExBdd.Messages.Definitions
   alias ExBdd.Messages.Documents
   alias ExBdd.Messages.Meta
   alias ExBdd.Messages.RunTime
@@ -95,7 +94,7 @@ defmodule ExBdd.Messages do
   @doc """
   Builds a `pickle` envelope from a `ExBdd.Gherkin.Pickle`.
   """
-  @spec pickle(Documents.pickle_input()) :: envelope()
+  @spec pickle(ExBdd.Gherkin.Pickle.t()) :: envelope()
   defdelegate pickle(pickle), to: ExBdd.Messages.Documents
 
   @doc """
@@ -118,7 +117,7 @@ defmodule ExBdd.Messages do
   The runtime version and the OS type default to the running host; a caller may pass its own.
   """
   @spec meta(String.t(), {atom(), atom()}) :: envelope()
-  def meta(runtime_version \\ System.version(), os_type \\ :os.type()) do
+  def meta(runtime_version \\ Meta.runtime_version(), os_type \\ :os.type()) do
     Meta.build(runtime_version, os_type)
   end
 
@@ -128,7 +127,7 @@ defmodule ExBdd.Messages do
   The source reference points at the definition's file (relative to the
   working directory) and line.
   """
-  @spec step_definition(String.t(), Definitions.definition()) :: envelope()
+  @spec step_definition(String.t(), ExBdd.StepRegistry.Definition.t()) :: envelope()
   defdelegate step_definition(id, definition), to: ExBdd.Messages.Definitions
 
   @doc """
@@ -167,8 +166,18 @@ defmodule ExBdd.Messages do
 
   `type` is a `ExBdd.Hooks` hook kind; `tag` and `name` may be nil.
   """
-  @spec hook(String.t(), Definitions.hook_kind(), String.t() | nil, String.t() | nil, map()) ::
-          envelope()
+  @spec hook(
+          String.t(),
+          :before_all
+          | :after_all
+          | :before_scenario
+          | :after_scenario
+          | :before_step
+          | :after_step,
+          String.t() | nil,
+          String.t() | nil,
+          map()
+        ) :: envelope()
   defdelegate hook(id, type, tag, name, source_reference), to: ExBdd.Messages.Definitions
 
   @doc """
@@ -275,7 +284,7 @@ defmodule ExBdd.Messages do
       #      }
       #    }
   """
-  @spec attachment(RunTime.attachment_input(), map() | nil) :: envelope()
+  @spec attachment(ExBdd.Attachment.t(), map() | nil) :: envelope()
   defdelegate attachment(attachment, ref), to: RunTime
 
   @doc """

@@ -3,8 +3,8 @@ defmodule ExBdd.Messages.Definitions do
 
   alias ExBdd.Messages.Fields
 
-  @type definition :: definition()
-  @type hook_kind :: hook_kind()
+  @type definition :: ExBdd.StepRegistry.Definition.t()
+  @type hook_kind :: ExBdd.Hooks.hook_type()
   @type parameter_type_input :: %{required(:name) => String.t(), required(:regexp) => Regex.t()}
 
   # Static envelopes built from step definitions, parameter types, and hooks. The public builders in
