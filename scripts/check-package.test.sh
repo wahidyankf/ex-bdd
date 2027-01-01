@@ -42,7 +42,8 @@ echo "check-package.test: a failing mix step names itself and prints its output"
 
 # A passing run stays quiet: the only line it prints is the success line.
 ok_out="$(bash "${check}" 2>&1)" || fail "a consistent lock did not pass the check"
-[[ "$(printf '%s\n' "${ok_out}" | wc -l)" -eq 1 ]] || fail "a passing run printed more than its success line"
+ok_count="$(grep -c '' <<<"${ok_out}")"
+[[ "${ok_count}" -eq 1 ]] || fail "a passing run printed more than its success line"
 
 # A restored deps directory with a cold Hex cache: CI restores deps from a cache keyed on mix.lock, but Hex's registry
 # entries for those packages are not in that cache, so the check must pass from the lock without a warm registry.
