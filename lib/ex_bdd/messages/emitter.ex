@@ -124,15 +124,18 @@ defmodule ExBdd.Messages.Emitter do
   end
 
   @doc false
-  @spec step_message(map() | nil, TestCase.test_step()) :: map() | nil
+  @typedoc "The per-step message reference a step threads through its events. Nil when messages are off."
+  @type step_message :: StepEvents.message() | nil
+
+  @spec step_message(map() | nil, TestCase.test_step()) :: step_message()
   def step_message(session, test_step), do: StepEvents.step_message(session, test_step)
 
   @doc false
-  @spec step_started(map() | nil) :: :ok
+  @spec step_started(step_message()) :: :ok
   def step_started(message), do: StepEvents.step_started(message)
 
   @doc false
-  @spec step_finished(map() | nil, Messages.status(), String.t() | nil) :: :ok
+  @spec step_finished(step_message(), Messages.status(), String.t() | nil) :: :ok
   def step_finished(message, status, error_message \\ nil),
     do: StepEvents.step_finished(message, status, error_message)
 

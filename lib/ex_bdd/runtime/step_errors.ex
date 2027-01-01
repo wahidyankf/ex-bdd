@@ -6,13 +6,15 @@ defmodule ExBdd.Runtime.StepErrors do
   # it with, so the caller decides the raise.
 
   alias ExBdd.AmbiguousStepError
+  alias ExBdd.Gherkin.Step
   alias ExBdd.Messages.Emitter
   alias ExBdd.Runtime.Attachments
   alias ExBdd.Runtime.Failures
   alias ExBdd.StepError
   alias ExBdd.StepRegistry.Definition
 
-  @spec ambiguous(map(), term(), list(), map() | nil) :: {Exception.t(), list()}
+  @spec ambiguous(map(), Step.t(), [Definition.t()], Emitter.step_message()) ::
+          {Exception.t(), Exception.stacktrace()}
   def ambiguous(context, step, definitions, msg) do
     feature_file = Map.get(context, :feature_file, "unknown")
     scenario_name = Map.get(context, :scenario_name, "unknown scenario")
@@ -28,7 +30,8 @@ defmodule ExBdd.Runtime.StepErrors do
     {error, Failures.scenario_stacktrace(context, step, Failures.current_stacktrace())}
   end
 
-  @spec undefined(map(), term(), map() | nil) :: {Exception.t(), list()}
+  @spec undefined(map(), Step.t(), Emitter.step_message()) ::
+          {Exception.t(), Exception.stacktrace()}
   def undefined(context, step, msg) do
     feature_file = Map.get(context, :feature_file, "unknown")
     scenario_name = Map.get(context, :scenario_name, "unknown scenario")
@@ -46,7 +49,8 @@ defmodule ExBdd.Runtime.StepErrors do
     {error, Failures.scenario_stacktrace(context, step, Failures.current_stacktrace())}
   end
 
-  @spec failed(term(), Definition.t(), String.t(), map(), list()) :: {Exception.t(), list()}
+  @spec failed(Step.t(), Definition.t(), String.t(), map(), Exception.stacktrace()) ::
+          {Exception.t(), Exception.stacktrace()}
   def failed(step, definition, failure_description, context, stacktrace) do
     feature_file = Map.get(context, :feature_file, "unknown")
     scenario_name = Map.get(context, :scenario_name, "unknown scenario")

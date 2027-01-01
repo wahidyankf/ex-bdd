@@ -6,6 +6,7 @@ defmodule ExBdd.Runtime.Steps do
 
   alias ExBdd.Gherkin.Step
   alias ExBdd.Messages.Emitter
+  alias ExBdd.Runtime.StepContext
   alias ExBdd.Runtime.StepErrors
   alias ExBdd.Runtime.StepInvocation
   alias ExBdd.StepRegistry
@@ -37,11 +38,7 @@ defmodule ExBdd.Runtime.Steps do
     msg = Emitter.step_message(exec.msg, pickle_test_step)
     Emitter.step_started(msg)
 
-    context =
-      context
-      |> Map.update(:step_history, [step], &append_step(&1, step))
-      |> Map.put(:ex_bdd_phase, :step)
-      |> put_step_message_ref(msg)
+    context = StepContext.enter_step(context, step, msg)
 
     # The step was matched against the step registry when the test case
     # was built; its arguments are converted now, so parameter type
@@ -62,10 +59,6 @@ defmodule ExBdd.Runtime.Steps do
   defp unmatched_error(:undefined, context, step, msg),
     do: StepErrors.undefined(context, step, msg)
 
-  # Step history is kept in execution order (oldest first).
-  @spec append_step([term()], term()) :: [term()]
-  defp append_step(history, step), do: Enum.reverse([step | Enum.reverse(history)])
-
   @spec run_defined_step(map(), term(), term(), map(), map() | nil) :: term()
   defp run_defined_step(context, step, definition, exec, msg) do
     # A raising transform fails this step
@@ -76,10 +69,7 @@ defmodule ExBdd.Runtime.Steps do
 
     # Prepare context with step arguments; :step is visible to step
     # hooks and the step body alike
-    context =
-      context
-      |> StepInvocation.prepare_context(args, step)
-      |> Map.put(:step, step)
+    context = StepContext.prepare_context(context, args, step)
 
     outcome = StepInvocation.run_matched_step(context, step, definition, exec, msg)
 
@@ -91,20 +81,8 @@ defmodule ExBdd.Runtime.Steps do
     outcome
   end
 
-  # Attachments recorded inside the step body reference this step's message
-  # ids (see ExBdd.attach/4).
-  @spec put_step_message_ref(map(), map() | nil) :: map()
-  def put_step_message_ref(context, nil), do: context
-
-  def put_step_message_ref(context, msg) do
-    Map.put(context, :ex_bdd_message_ref, %{
-      test_case_started_id: msg.test_case_started_id,
-      test_step_id: msg.test_step_id
-    })
-  end
-
   # The scenario-level attachment reference: hooks attach against the test
-  # case only (no step id); steps override this with put_step_message_ref/2.
+  # case only (no step id); steps override this with StepContext.put_message_ref/2.
   @spec message_ref(map() | nil) :: map() | nil
   def message_ref(nil), do: nil
 

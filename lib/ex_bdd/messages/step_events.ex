@@ -8,7 +8,14 @@ defmodule ExBdd.Messages.StepEvents do
   alias ExBdd.RunCoordinator
   alias ExBdd.TestCase
 
-  @spec step_message(map() | nil, TestCase.test_step()) :: map() | nil
+  @typedoc "The per-step message reference: its ids and the monotonic start time. Nil when messages are off."
+  @type message :: %{
+          test_case_started_id: String.t(),
+          test_step_id: String.t(),
+          started_at: integer()
+        }
+
+  @spec step_message(map() | nil, TestCase.test_step()) :: message() | nil
   def step_message(nil, _test_step), do: nil
 
   def step_message(session, test_step) do
@@ -19,7 +26,7 @@ defmodule ExBdd.Messages.StepEvents do
     }
   end
 
-  @spec step_started(map() | nil) :: :ok
+  @spec step_started(message() | nil) :: :ok
   def step_started(nil), do: :ok
 
   def step_started(message) do
@@ -30,7 +37,7 @@ defmodule ExBdd.Messages.StepEvents do
     :ok
   end
 
-  @spec step_finished(map() | nil, Messages.status(), String.t() | nil) :: :ok
+  @spec step_finished(message() | nil, Messages.status(), String.t() | nil) :: :ok
   def step_finished(message, status, error_message \\ nil)
 
   def step_finished(nil, _status, _error_message), do: :ok
