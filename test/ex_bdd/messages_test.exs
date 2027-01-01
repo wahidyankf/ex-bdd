@@ -128,7 +128,7 @@ defmodule ExBdd.MessagesTest do
 
     test "reports the running Elixir version when no runtime version is given" do
       assert %{meta: %{runtime: runtime}} = Messages.meta()
-      assert runtime == %{name: "Elixir", version: System.version()}
+      assert runtime == %{name: "Elixir", version: to_string(Application.spec(:elixir, :vsn))}
     end
   end
 
