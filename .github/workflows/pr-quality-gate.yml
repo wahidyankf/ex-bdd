@@ -169,7 +169,7 @@ jobs:
           export PATH="${GITHUB_WORKSPACE}/node_modules/.bin:${PATH}"
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
             ./rhino gate run --surface pull-request \
-            --entry format-staged --entry mix-format --entry mix-credo --entry mix-compile \
+            --entry format-staged --entry mix-format --entry mix-credo --entry mix-compile --entry mix-docs \
             --entry dialyzer --entry hex-audit --entry deps-audit --entry deps-unused \
             --entry check-package-tests \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"

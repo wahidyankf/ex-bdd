@@ -172,6 +172,7 @@ surfaces, scope, command, and test location, and the live checks. `./rhino gate 
 | `mix-format`            | pr, main | Elixir sources the formatter reads                                              |
 | `mix-credo`             | pr, main | Elixir sources, strict Credo                                                    |
 | `mix-compile`           | pr, main | the Elixir project, warnings fatal                                              |
+| `mix-docs`              | pr, main | the public docs, warnings fatal, in the dev environment                         |
 | `mix-test`              | pr, main | unit tests: every test not tagged integration or e2e, at the 99% floor          |
 | `mix-test-integration`  | pr, main | tests tagged integration                                                        |
 | `behaviour-coverage`    | pr, main | the specs/behaviours corpus and its bindings                                    |

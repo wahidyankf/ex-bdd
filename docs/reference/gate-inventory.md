@@ -49,6 +49,8 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   Credo. Test location: none in the repository; the rules are in .credo.exs.
 - **`mix-compile`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: the Elixir project,
   warnings fatal. Test location: none in the repository; the compiler checks the sources.
+- **`mix-docs`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: the public docs in the dev
+  environment, warnings fatal. Test location: none in the repository; ExDoc reads the public modules and docs/ guides.
 - **`mix-test`** (pull-request, main; CI job mix-test; main job main-surface). Scope: unit tests: every test not tagged
   integration or e2e, at the 99% floor. Test location: test/ex_bdd/ and test/features/.
 - **`mix-test-integration`** (pull-request, main; CI job mix-test-integration; main job main-surface). Scope: tests
@@ -139,6 +141,7 @@ markdown-line-length: bash scripts/check-markdown-line-length.sh
 mix-format: mix format --check-formatted
 mix-credo: mix credo --strict
 mix-compile: mix compile --warnings-as-errors
+mix-docs: env MIX_ENV=dev mix docs --warnings-as-errors
 mix-test: mix test --cover --exclude integration
 mix-test-integration: mix test:integration
 behaviour-coverage: ./rhino behaviour coverage validate

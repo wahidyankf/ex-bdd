@@ -14,6 +14,7 @@ scan:
     - local-tmp
     - deps
     - _build
+    - doc
 
 # Where this machine's own agent context lives. The file is never committed; `./rhino context list` reads it.
 context:
@@ -362,6 +363,20 @@ gates:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
+    - id: mix-docs
+      type: check
+      command:
+        executable: env
+        args:
+          - literal: MIX_ENV=dev
+          - literal: mix
+          - literal: docs
+          - literal: --warnings-as-errors
+      run-on:
+        pull-request:
+          reason: "C6: the docs build needs the dev-only ex_doc dependency, which local hooks must not require."
+        main: {}
+
     - id: mix-test
       type: check
       command:

@@ -2,7 +2,7 @@
 // enforces only the 120-column line limit; oxfmt owns every other layout
 // choice. The changelog and fixture bytes are exempt, and so are the Mix dependency and build directories and the
 // Python environment: `deps/`, `_build/`, and `.venv/` hold third-party packages whose own Markdown this repository does
-// not own.
+// not own. `doc/` is the ExDoc output that `mix docs` writes, so it is generated and Git ignores it.
 // Feature files under `test/features/` are byte-sensitive test inputs, not prose, so neither tool touches them.
 {
   "config": {
@@ -28,6 +28,7 @@
     "worktrees/**",
     "deps/**",
     "_build/**",
+    "doc/**",
     ".venv/**",
     "test/fixtures/**",
     "test/features/**",
