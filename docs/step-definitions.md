@@ -82,10 +82,6 @@ step "the order status is {atom}", %{args: [status]} = context do
 end
 ```
 
-An `{atom}` word converts only to an atom that already exists, such as one your code uses. A word that names no existing
-atom does not match, and the step is reported as undefined. Atoms are never garbage-collected, so the parameter never
-creates one from step text.
-
 ### Multiple Parameters
 
 When a step has multiple parameters, you can pattern match on all of them:

@@ -4,9 +4,6 @@
 
 ### Breaking Changes
 
-- The `{atom}` step parameter converts a word only to an atom that already exists. A word that names no existing atom
-  no longer matches, so its step is reported as undefined. Before, the word created the atom. Atoms are never
-  garbage-collected, so creating one from feature-file text could exhaust the atom table.
 - The Hex dependency pins are now exact: `nimble_parsec` is `== 1.4.2` (was `~> 1.4`), and optional `igniter`
   is `== 0.8.4` (was `~> 0.8.3`). A consuming project that requires any other version of either, such as
   `igniter ~> 0.8.5`, no longer resolves.
