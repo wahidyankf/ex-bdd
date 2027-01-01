@@ -111,8 +111,9 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`pip-audit`** (pull-request, main; CI job documents; main job main-surface). Scope: the locked Python tooling,
   against advisories. Test location: none in the repository; pip-audit reads the advisory database. Live check: see
   below.
-- **`md-frontmatter`** (pull-request, main; CI job documents; main job main-surface). Scope: front matter of every
-  Markdown file. Test location: the rhino Markdown checks; the policy is in repo-config.yml.
+- **`md-frontmatter`** (pull-request, main; CI job documents; main job main-surface). Scope: every Markdown file that
+  has front matter. A file without front matter passes. The policy requires no fields and forbids `updated` and
+  `created`. Test location: the rhino Markdown checks; the policy is in repo-config.yml.
 - **`md-heading-hierarchy`** (pull-request, main; CI job documents; main job main-surface). Scope: heading structure of
   every Markdown file. Test location: the rhino Markdown checks; the policy is in repo-config.yml.
 - **`readme-index`** (pull-request, main; CI job documents; main job main-surface). Scope: direct children of docs/,

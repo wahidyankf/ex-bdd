@@ -201,7 +201,7 @@ surfaces, scope, command, and test location, and the live checks. `./rhino gate 
 | `semgrep`               | pr, main | the whole tree, against the local Semgrep rules                                 |
 | `semgrep-tests`         | pr, main | the local Semgrep rules, against their fixtures                                 |
 | `pip-audit`             | pr, main | the locked Python tooling, against advisories                                   |
-| `md-frontmatter`        | pr, main | front matter of every Markdown file                                             |
+| `md-frontmatter`        | pr, main | front matter, when a file has it; forbids updated and created                   |
 | `md-heading-hierarchy`  | pr, main | heading structure of every Markdown file                                        |
 | `readme-index`          | pr, main | direct children of docs/, scripts/, and specs/                                  |
 
