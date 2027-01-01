@@ -44,6 +44,18 @@ echo "check-package.test: a failing mix step names itself and prints its output"
 ok_out="$(bash "${check}" 2>&1)" || fail "a consistent lock did not pass the check"
 [[ "$(printf '%s\n' "${ok_out}" | wc -l)" -eq 1 ]] || fail "a passing run printed more than its success line"
 
+# A restored deps directory with a cold Hex cache: CI restores deps from a cache keyed on mix.lock, but Hex's registry
+# entries for those packages are not in that cache, so the check must pass from the lock without a warm registry.
+cold_mix="${work}/cold-mix"
+cold_hex="${work}/cold-hex"
+mkdir -p "${cold_mix}" "${cold_hex}"
+(cd "${work}" && env MIX_HOME="${cold_mix}" HEX_HOME="${cold_hex}" mix local.hex --force >/dev/null 2>&1) || fail "could not install Hex into the cold cache"
+if ! cold_out="$(cd "${work}" && env MIX_HOME="${cold_mix}" HEX_HOME="${cold_hex}" bash "${check}" 2>&1)"; then
+	printf '%s\n' "${cold_out}" >&2
+	fail "a restored deps directory with a cold Hex cache did not pass the check"
+fi
+echo "check-package.test: a restored deps directory with a cold Hex cache passes"
+
 cp "${work}/mix.lock" "${work}/mix.lock.orig"
 grep -v '^  "credo": ' "${work}/mix.lock.orig" >"${work}/mix.lock"
 if bash "${check}" >/dev/null 2>&1; then

@@ -9,8 +9,9 @@
 # Exit:  0 when the tarball names the app and lists the declared files; non-zero otherwise, naming what is wrong.
 set -euo pipefail
 
-# Hex dependencies come from the lock alone: a lock that drifts from mix.exs fails before anything is built.
-export HEX_OFFLINE=1
+# Hex dependencies come from the lock alone: `--check-locked` fails when the lock drifts from mix.exs, whether or not
+# the Hex registry is warm. The check runs online, because a restored deps directory does not carry the registry entries
+# that offline mode would need; the gate entry already declares that it needs network.
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
