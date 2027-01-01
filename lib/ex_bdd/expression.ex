@@ -189,8 +189,9 @@ defmodule ExBdd.Expression do
     utf8_string([{:not, ?\s}, {:not, ?\t}, {:not, ?\n}], min: 1)
   )
 
-  # {atom} - parses identifier characters. The text comes from the step, so the atom is created at run time.
-  # Creating that atom is this parameter type's documented behaviour (see the moduledoc above).
+  # {atom} - parses identifier characters and converts each to an atom, creating it if it does not exist yet. The
+  # words come from feature files, which are authored source with the same trust as step code, so the atoms are bounded
+  # by those files. Credo's UnsafeToAtom check does not flag this MFA-tuple form; this comment records why it is used.
   atom_chars = utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?@], min: 1)
 
   defparsec(
