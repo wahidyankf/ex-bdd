@@ -20,8 +20,7 @@
 - Gates for ShellCheck and shfmt over every tracked shell file, the Semgrep rules and their tests, pip-audit, Markdown
   front matter, Markdown heading hierarchy, and README indexes.
 - Reference pages in `docs/reference/`: the gate inventory, the stack pins, and the security waivers.
-- The `mix-docs` gate runs `mix docs --warnings-as-errors` in the dev environment on every pull request, so a docs
-  warning fails locally before CI.
+- The `mix-docs` gate runs `mix docs --warnings-as-errors` in the dev environment on pull requests and main.
 
 ### Removed
 
