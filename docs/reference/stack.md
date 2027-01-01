@@ -41,4 +41,4 @@ this page repeats them so a reader can compare them in one place.
 ## Governance and wrappers
 
 - RHINO v0.20.0, pinned in `rhino.lock`. The `./rhino` wrapper verifies that release before it runs.
-- HIPPO v0.14.0, pinned in `hippo.lock`. The `./hippo` wrapper supervises every local compute run.
+- HIPPO v0.15.0, pinned in `hippo.lock`. The `./hippo` wrapper supervises every local compute run.
