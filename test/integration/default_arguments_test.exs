@@ -3,6 +3,9 @@ defmodule ExBdd.DefaultArgumentsTest do
   # the run coordinator.
   use ExUnit.Case, async: false
 
+  # The zero-option calls read only the application environment, so no unit test can isolate them.
+  @moduletag :integration
+
   @keys [:features, :steps, :support]
 
   setup do

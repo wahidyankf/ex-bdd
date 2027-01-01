@@ -1,6 +1,7 @@
 defmodule ExBdd.Discovery do
   @moduledoc false
 
+  alias ExBdd.Config
   alias ExBdd.Discovery.Loader
   alias ExBdd.Discovery.Patterns
 
@@ -19,7 +20,7 @@ defmodule ExBdd.Discovery do
   #    annotated with their source file path. `.feature.md` files parse as
   #    Markdown with Gherkin (see `ExBdd.Gherkin.Markdown`).
   #
-  # All default paths can be overridden via application config or opts passed to `discover/1`.
+  # All default paths can be overridden via application config or opts passed to `discover/2`.
 
   defmodule DiscoveryResult do
     @moduledoc "Result struct returned by feature discovery."
@@ -51,11 +52,11 @@ defmodule ExBdd.Discovery do
   Discovers all features and steps based on configuration.
   Returns a struct containing parsed features and a registry of steps.
   """
-  @spec discover(keyword()) :: DiscoveryResult.t()
-  def discover(opts \\ []) do
-    features_patterns = Patterns.get(:features, opts)
-    steps_patterns = Patterns.get(:steps, opts)
-    support_patterns = Patterns.get(:support, opts)
+  @spec discover(keyword(), Config.source()) :: DiscoveryResult.t()
+  def discover(opts \\ [], config \\ :application) do
+    features_patterns = Patterns.get(:features, opts, config)
+    steps_patterns = Patterns.get(:steps, opts, config)
+    support_patterns = Patterns.get(:support, opts, config)
 
     # Load support files first (like Ruby Cucumber2); they define hooks and
     # custom parameter types

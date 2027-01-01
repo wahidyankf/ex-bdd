@@ -84,6 +84,8 @@ defmodule ExBdd.Runtime do
   def run_scenario(exunit_context, scenario, runtime_data) do
     %{step_registry: step_registry, hooks: hooks} = runtime_data
 
+    :ok = use_run_coordinator(runtime_data)
+
     scenario_tags =
       exunit_context
       |> Map.keys()
@@ -118,8 +120,17 @@ defmodule ExBdd.Runtime do
       msg: msg
     }
 
-    attempt_scenario(exunit_context, scenario, exec, 1, Retry.max_attempts(scenario))
+    attempt_scenario(exunit_context, scenario, exec, 1, max_attempts(scenario, runtime_data))
   end
+
+  # A run compiled against a private coordinator keeps using it from each scenario's own process.
+  defp use_run_coordinator(%{coordinator: coordinator}),
+    do: ExBdd.RunCoordinator.put_server(coordinator)
+
+  defp use_run_coordinator(_runtime_data), do: :ok
+
+  defp max_attempts(scenario, runtime_data),
+    do: Retry.max_attempts(scenario, Map.get(runtime_data, :config, :application))
 
   # Each attempt gets its own testCaseStarted message; the session must be
   # bound before do_attempt/5 so its catch clause can close the test case

@@ -1,5 +1,6 @@
 defmodule ExBdd.AttachmentApiTest do
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   # @scenario specs/behaviours/attachments.feature: attach, log, and link return the context unchanged
   test "attach, log, and link return the context unchanged" do

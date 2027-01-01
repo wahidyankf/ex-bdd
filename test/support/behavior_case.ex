@@ -41,6 +41,11 @@ defmodule ExBdd.BehaviorCase do
         end
       end
 
+  ## Isolation
+
+  Neither the application environment nor the run's shared coordinator is touched: each test process has its own
+  coordinator (`ExBdd.BehaviorCase.IsolatedCoordinator`), and settings are passed as `:config`.
+
   ## Constraints
 
   Test modules using this template **must be synchronous** — never pass
@@ -54,6 +59,7 @@ defmodule ExBdd.BehaviorCase do
 
   import ExUnit.CaptureIO
 
+  alias ExBdd.BehaviorCase.IsolatedCoordinator
   alias ExBdd.Gherkin.Parser
 
   using do
@@ -104,7 +110,7 @@ defmodule ExBdd.BehaviorCase do
   # depends on which test the seed ordered first.
   setup do
     Collector.reset()
-    :ok
+    IsolatedCoordinator.isolate()
   end
 
   @doc """
@@ -123,6 +129,8 @@ defmodule ExBdd.BehaviorCase do
     * `:messages` - a path enabling the Cucumber Messages sink for this run
       (mirroring `config :ex_bdd, messages: path`); the NDJSON file is
       flushed when the nested run finishes
+    * `:config` - the `config :ex_bdd` settings the scenarios of this run see
+      (such as `[retry: 2]`), in place of the application environment
     * `:seed` - seed for the nested run (`0` runs scenarios in definition
       order — required when asserting on cross-scenario ordering, e.g.
       comparing message streams); defaults to the outer suite's seed
@@ -155,6 +163,11 @@ defmodule ExBdd.BehaviorCase do
   """
   @spec run_features(term(), term()) :: term()
   def run_features(sources, opts \\ []) when is_list(sources) do
+    # A caller that has no private coordinator yet (a corpus step) gets one for the run
+    IsolatedCoordinator.ensure_isolated(fn -> compile_and_run(sources, opts) end)
+  end
+
+  defp compile_and_run(sources, opts) do
     step_modules =
       opts
       |> Keyword.get(:steps, [])
@@ -183,7 +196,14 @@ defmodule ExBdd.BehaviorCase do
     # The same shared compilation path compile_features!/1 uses: run-unique
     # pickle ids threaded across features, message sink configured when a
     # path is given
-    modules = ExBdd.Compiler.compile_all!(features, registry, hook_modules, opts[:messages])
+    modules =
+      ExBdd.Compiler.compile_all!(
+        features,
+        registry,
+        hook_modules,
+        opts[:messages],
+        Keyword.take(opts, [:config])
+      )
 
     {result, output} = run_isolated(modules, Keyword.take(opts, [:seed]))
 

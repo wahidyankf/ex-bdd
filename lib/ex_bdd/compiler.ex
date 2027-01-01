@@ -57,14 +57,16 @@ defmodule ExBdd.Compiler do
   # The feature must carry a `:file` key (as set by ExBdd.Discovery).
   # `:compilation` accepts a precomputed `ExBdd.Gherkin.Pickles.Compilation` (used
   # by compile_features!/1 to thread run-unique pickle ids across features).
+  # `:config` is where the scenarios read their settings (see ExBdd.Config); the application environment by default.
   @spec compile_feature!(map(), ExBdd.StepRegistry.t(), [module()], keyword()) :: module()
   def compile_feature!(feature, step_registry, hook_modules, opts \\ []) do
     Diagnostics.warn_on_empty_feature(feature)
 
     compilation = Keyword.get_lazy(opts, :compilation, fn -> Pickles.compile(feature) end)
     case_template = Keyword.get(opts, :case_template, ExUnit.Case)
+    config = Keyword.get(opts, :config, :application)
 
-    TestModule.compile(feature, step_registry, hook_modules, compilation, case_template)
+    TestModule.compile(feature, step_registry, hook_modules, compilation, case_template, config)
   end
 
   @doc false

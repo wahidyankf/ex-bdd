@@ -70,7 +70,7 @@ defmodule ExBdd.HookExpansionTest do
     end
 
     defp waiters do
-      coordinator = Process.whereis(RunCoordinator)
+      coordinator = GenServer.whereis(RunCoordinator.server())
       {:monitored_by, monitors} = Process.info(coordinator, :monitored_by)
       Enum.filter(monitors, &(is_pid(&1) and in_before_all_context?(&1)))
     end

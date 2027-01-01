@@ -68,6 +68,127 @@ defmodule Tools.Credo.HermeticUnitTestTest do
     end
   end
 
+  describe "flags a change to the global application environment" do
+    for {call, trigger} <- [
+          {"Application.put_env(:ex_bdd, :retry, 2)", "Application.put_env"},
+          {"Application.delete_env(:ex_bdd, :retry)", "Application.delete_env"},
+          {"Application.put_all_env([])", "Application.put_all_env"},
+          {":application.set_env(:ex_bdd, :retry, 2)", ":application.set_env"},
+          {":application.unset_env(:ex_bdd, :retry)", ":application.unset_env"}
+        ] do
+      test "#{trigger}" do
+        assert [{1, unquote(trigger)}] = violations(unquote(call))
+      end
+    end
+
+    test "even in a module with its own run coordinator" do
+      source = """
+      defmodule ATest do
+        use ExBdd.BehaviorCase
+        Application.put_env(:ex_bdd, :retry, 2)
+      end
+      """
+
+      assert [{3, "Application.put_env"}] = violations(source)
+    end
+  end
+
+  describe "flags a call that starts or changes the shared run coordinator" do
+    for function <- [
+          :ensure_started,
+          :register_after_all,
+          :before_all_context,
+          :record_attachment,
+          :configure_messages,
+          :record_message,
+          :flush_messages,
+          :run_after_all
+        ] do
+      test "RunCoordinator.#{function}" do
+        source = "ExBdd.RunCoordinator.#{unquote(function)}()"
+        trigger = "ExBdd.RunCoordinator.#{unquote(function)}"
+
+        assert [{1, ^trigger}] = violations(source)
+      end
+    end
+
+    for {name, source} <- [
+          {"an alias", "alias ExBdd.RunCoordinator\nRunCoordinator.ensure_started()"},
+          {"a renamed alias", "alias ExBdd.RunCoordinator, as: Run\nRun.ensure_started()"},
+          {"a grouped alias",
+           "alias ExBdd.{Notice, RunCoordinator}\nRunCoordinator.ensure_started()"},
+          {"an alias of the namespace", "alias ExBdd, as: B\nB.RunCoordinator.ensure_started()"}
+        ] do
+      test "through #{name}" do
+        assert [{2, "ExBdd.RunCoordinator.ensure_started"}] = violations(unquote(source))
+      end
+    end
+
+    for {call, trigger} <- [
+          {"ExBdd.compile_features!()", "ExBdd.compile_features!"},
+          {"ExBdd.Compiler.compile_features!([])", "ExBdd.Compiler.compile_features!"},
+          {"ExBdd.Compiler.compile_discovery!(found)", "ExBdd.Compiler.compile_discovery!"},
+          {"ExBdd.Compiler.compile_all!(features, registry, [], nil)",
+           "ExBdd.Compiler.compile_all!"},
+          {"ExBdd.Compiler.compile_feature!(feature, registry, [])",
+           "ExBdd.Compiler.compile_feature!"},
+          {"ExBdd.Compiler.Run.compile_all!(features, registry, [], nil)",
+           "ExBdd.Compiler.Run.compile_all!"},
+          {"ExBdd.Compiler.Run.compile_discovery!(found)",
+           "ExBdd.Compiler.Run.compile_discovery!"},
+          {"GenServer.stop(ExBdd.RunCoordinator)", "GenServer.stop"},
+          {"GenServer.call(ExBdd.RunCoordinator, :run_id)", "GenServer.call"},
+          {"GenServer.cast(ExBdd.RunCoordinator, :reset)", "GenServer.cast"},
+          {":sys.replace_state(ExBdd.RunCoordinator, change)", ":sys.replace_state"}
+        ] do
+      test "#{call}" do
+        assert [{1, unquote(trigger)}] = violations(unquote(call))
+      end
+    end
+
+    for using <- ["ExBdd.BehaviorCase", "ExBdd.BehaviorCase.IsolatedCoordinator"] do
+      test "is allowed in a module that uses #{using}, nested modules included" do
+        source = """
+        defmodule ATest do
+          use #{unquote(using)}
+
+          defmodule Hooks do
+            def reset, do: ExBdd.RunCoordinator.ensure_started()
+          end
+
+          ExBdd.RunCoordinator.ensure_started()
+        end
+        """
+
+        assert [] = violations(source)
+      end
+    end
+
+    test "is still flagged in a sibling of an isolated module" do
+      source = """
+      defmodule ATest do
+        use ExBdd.BehaviorCase.IsolatedCoordinator
+      end
+
+      defmodule BTest do
+        ExBdd.RunCoordinator.ensure_started()
+      end
+      """
+
+      assert [{6, "ExBdd.RunCoordinator.ensure_started"}] = violations(source)
+    end
+
+    for call <- [
+          "ExBdd.RunCoordinator.run_id()",
+          "ExBdd.RunCoordinator.attachments()",
+          "GenServer.stop(MyServer)"
+        ] do
+      test "leaves #{call} alone" do
+        assert [] = violations(unquote(call))
+      end
+    end
+  end
+
   describe "leaves pure calls alone" do
     for call <- [
           "Enum.map([1], &(&1 + 1))",

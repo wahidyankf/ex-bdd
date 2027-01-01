@@ -1,14 +1,16 @@
 defmodule ExBdd.Discovery.Patterns do
   @moduledoc false
 
+  alias ExBdd.Config
+
   @default_features_patterns ["test/features/**/*.feature", "test/features/**/*.feature.md"]
   @default_steps_pattern "test/features/step_definitions/**/*.exs"
   @default_support_pattern "test/features/support/**/*.exs"
 
   # Custom patterns from opts or application config win; otherwise the defaults apply.
-  @spec get(:features | :steps | :support, keyword()) :: [String.t()]
-  def get(type, opts) do
-    custom_patterns = opts[type] || Application.get_env(:ex_bdd, type)
+  @spec get(:features | :steps | :support, keyword(), Config.source()) :: [String.t()]
+  def get(type, opts, config \\ :application) do
+    custom_patterns = opts[type] || Config.get(config, type)
     if custom_patterns, do: List.wrap(custom_patterns), else: default(type)
   end
 

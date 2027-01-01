@@ -1,6 +1,6 @@
 defmodule ExBdd.Messages.EmitterUnitTest do
-  # async: false: the coordinator is a named singleton, and every test resets it.
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   alias ExBdd.Messages.Emitter
   alias ExBdd.Messages.Recorder
@@ -22,12 +22,11 @@ defmodule ExBdd.Messages.EmitterUnitTest do
 
   setup do
     RunCoordinator.ensure_started()
-    on_exit(fn -> RunCoordinator.ensure_started() end)
     :ok
   end
 
   defp recorded_envelopes do
-    %{recorder: recorder} = :sys.get_state(RunCoordinator)
+    %{recorder: recorder} = :sys.get_state(RunCoordinator.server())
     Recorder.envelopes(recorder)
   end
 

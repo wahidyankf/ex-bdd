@@ -97,6 +97,26 @@ defmodule ExBdd.BehaviorCaseTest do
     end
   end
 
+  describe "run_feature/2 isolation" do
+    test "a run uses its own coordinator and leaves the surrounding run's one alone" do
+      shared_run_id = fn -> GenServer.call(ExBdd.RunCoordinator, :run_id) end
+      before = shared_run_id.()
+
+      run =
+        run_feature(
+          """
+          Feature: isolation
+            Scenario: passes
+              Given a passing step
+          """,
+          steps: [BasicSteps]
+        )
+
+      assert run.passed == 1
+      assert shared_run_id.() == before
+    end
+  end
+
   describe "run_feature/2 outcome reporting" do
     # @scenario specs/behaviours/simple.feature: Runs a simple step
     test "a passing scenario reports passed" do

@@ -1,7 +1,8 @@
 defmodule ExBdd.RunCoordinatorTest do
-  # async: false — the coordinator is a named singleton and these tests
-  # reset its run id.
+  # async: false: the probe agent and the parked runner use registered names. The coordinator itself is private to each
+  # test, so no test reaches the one the surrounding run uses.
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   alias ExBdd.RunCoordinator
 
@@ -18,6 +19,16 @@ defmodule ExBdd.RunCoordinatorTest do
 
     assert second != first
     assert RunCoordinator.run_id() == second
+  end
+
+  describe "with_server/2" do
+    test "chooses a coordinator for the calling process and restores the previous one" do
+      previous = RunCoordinator.server()
+      chosen = {:global, {__MODULE__, make_ref()}}
+
+      assert RunCoordinator.with_server(chosen, &RunCoordinator.server/0) == chosen
+      assert RunCoordinator.server() == previous
+    end
   end
 
   defmodule BeforeAllProbe do
@@ -154,7 +165,7 @@ defmodule ExBdd.RunCoordinatorTest do
   end
 
   defp await_waiters(attempts \\ 500) do
-    case :sys.get_state(RunCoordinator) do
+    case :sys.get_state(RunCoordinator.server()) do
       %{before_all: {:running, %{waiters: [_first | _rest]}}} ->
         :ok
 
@@ -205,10 +216,17 @@ defmodule ExBdd.RunCoordinatorTest do
       Process.register(self(), :ex_bdd_run_coordinator_test)
       hooks = [{:before_all, nil, "park", {BeforeAllPark, :park}}]
 
-      runner = spawn(fn -> RunCoordinator.before_all_context(hooks) end)
+      # A spawned process does not inherit the private coordinator, so it is handed on
+      server = RunCoordinator.server()
+
+      claim = fn ->
+        RunCoordinator.with_server(server, fn -> RunCoordinator.before_all_context(hooks) end)
+      end
+
+      runner = spawn(claim)
       assert_receive :parked
 
-      waiter = Task.async(fn -> RunCoordinator.before_all_context(hooks) end)
+      waiter = Task.async(claim)
       await_waiters()
       Process.exit(runner, :kill)
 
@@ -230,7 +248,7 @@ defmodule ExBdd.RunCoordinatorTest do
 
     test "starts the coordinator when it is not running and records the attachment" do
       RunCoordinator.ensure_started()
-      :ok = GenServer.stop(RunCoordinator)
+      :ok = GenServer.stop(RunCoordinator.server())
       attachment = %ExBdd.Attachment{body: "x", media_type: "text/plain", encoding: :identity}
 
       assert :ok = RunCoordinator.record_attachment(attachment)
@@ -251,7 +269,6 @@ defmodule ExBdd.RunCoordinatorTest do
           hook_ids: %{}
         })
 
-      on_exit(fn -> RunCoordinator.ensure_started() end)
       RunCoordinator.register_after_all([{:after_all, nil, "cleanup", {AfterAllFailing, :fail}}])
 
       error =

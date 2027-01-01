@@ -5,6 +5,7 @@ defmodule ExBdd.CompilerTest do
   # stay out of the concurrent async phase and each compiled module must
   # be drained with run_isolated/1 in the same test.
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   import ExUnit.CaptureIO
 

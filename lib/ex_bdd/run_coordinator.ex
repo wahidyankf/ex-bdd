@@ -45,6 +45,35 @@ defmodule ExBdd.RunCoordinator do
   alias ExBdd.Messages.Recorder
   alias ExBdd.RunCoordinator.HookRuns
 
+  @server_key {__MODULE__, :server}
+
+  @doc false
+  # The coordinator the calling process talks to: the run's shared, named one, unless the process chose a private one
+  # with put_server/1 or with_server/2 (the test harness does, so its nested runs leave the shared one alone).
+  @spec server() :: GenServer.name()
+  def server, do: Process.get(@server_key, __MODULE__)
+
+  @doc false
+  @spec put_server(GenServer.name()) :: :ok
+  def put_server(server) do
+    _previous = Process.put(@server_key, server)
+    :ok
+  end
+
+  @doc false
+  # Runs `fun` against `server`, then restores the calling process's previous choice.
+  @spec with_server(GenServer.name(), (-> result)) :: result when result: term()
+  def with_server(server, fun) do
+    previous = server()
+    :ok = put_server(server)
+
+    try do
+      fun.()
+    after
+      put_server(previous)
+    end
+  end
+
   @doc """
   Starts the coordinator for a new run, or resets it if already running.
 
@@ -56,16 +85,16 @@ defmodule ExBdd.RunCoordinator do
 
     # Deliberately unlinked: the caller (typically test_helper.exs) finishes
     # long before the run does.
-    case GenServer.start(__MODULE__, run_id, name: __MODULE__) do
+    case GenServer.start(__MODULE__, run_id, name: server()) do
       {:ok, _pid} -> run_id
-      {:error, {:already_started, _pid}} -> GenServer.call(__MODULE__, {:reset, run_id})
+      {:error, {:already_started, _pid}} -> GenServer.call(server(), {:reset, run_id})
     end
   end
 
   @doc "Returns the current run id."
   @spec run_id() :: integer()
   def run_id do
-    GenServer.call(__MODULE__, :run_id)
+    GenServer.call(server(), :run_id)
   end
 
   @doc false
@@ -86,10 +115,10 @@ defmodule ExBdd.RunCoordinator do
       before_all_hooks ->
         ensure_process()
 
-        case GenServer.call(__MODULE__, :claim_before_all, :infinity) do
+        case GenServer.call(server(), :claim_before_all, :infinity) do
           :run ->
             result = HookRuns.execute_before_all(before_all_hooks)
-            GenServer.call(__MODULE__, {:finish_before_all, result}, :infinity)
+            GenServer.call(server(), {:finish_before_all, result}, :infinity)
             result
 
           {:done, result} ->
@@ -106,7 +135,7 @@ defmodule ExBdd.RunCoordinator do
 
     if after_all_hooks != [] do
       ensure_process()
-      GenServer.call(__MODULE__, {:register_after_all, after_all_hooks})
+      GenServer.call(server(), {:register_after_all, after_all_hooks})
     end
 
     :ok
@@ -121,7 +150,7 @@ defmodule ExBdd.RunCoordinator do
   @spec record_attachment(ExBdd.Attachment.t(), map() | nil) :: :ok
   def record_attachment(%ExBdd.Attachment{} = attachment, message_ref \\ nil) do
     ensure_process()
-    GenServer.call(__MODULE__, {:record_attachment, attachment, message_ref})
+    GenServer.call(server(), {:record_attachment, attachment, message_ref})
   end
 
   @doc false
@@ -132,7 +161,7 @@ defmodule ExBdd.RunCoordinator do
   @spec configure_messages(map()) :: :ok
   def configure_messages(config) do
     ensure_process()
-    GenServer.call(__MODULE__, {:configure_messages, config})
+    GenServer.call(server(), {:configure_messages, config})
   end
 
   @doc false
@@ -141,8 +170,8 @@ defmodule ExBdd.RunCoordinator do
   # coordinator isn't running.
   @spec record_message(Recorder.event()) :: term()
   def record_message(event) do
-    if Process.whereis(__MODULE__) do
-      GenServer.call(__MODULE__, {:record_message, event})
+    if GenServer.whereis(server()) do
+      GenServer.call(server(), {:record_message, event})
     end
   end
 
@@ -151,8 +180,8 @@ defmodule ExBdd.RunCoordinator do
   # then turns messages off. No-op when messages are off.
   @spec flush_messages(map()) :: :ok
   def flush_messages(suite_result) do
-    if Process.whereis(__MODULE__) do
-      GenServer.call(__MODULE__, {:flush_messages, suite_result}, :infinity)
+    if GenServer.whereis(server()) do
+      GenServer.call(server(), {:flush_messages, suite_result}, :infinity)
     end
 
     :ok
@@ -162,8 +191,8 @@ defmodule ExBdd.RunCoordinator do
   # Returns the run's attachments in the order they were recorded.
   @spec attachments() :: [ExBdd.Attachment.t()]
   def attachments do
-    if Process.whereis(__MODULE__) do
-      GenServer.call(__MODULE__, :attachments)
+    if GenServer.whereis(server()) do
+      GenServer.call(server(), :attachments)
     else
       []
     end
@@ -192,8 +221,8 @@ defmodule ExBdd.RunCoordinator do
   end
 
   defp take_after_all do
-    if Process.whereis(__MODULE__) do
-      GenServer.call(__MODULE__, :take_after_all)
+    if GenServer.whereis(server()) do
+      GenServer.call(server(), :take_after_all)
     else
       {[], %{}}
     end
@@ -201,7 +230,7 @@ defmodule ExBdd.RunCoordinator do
 
   # Starts the coordinator without resetting an existing run.
   defp ensure_process do
-    case GenServer.start(__MODULE__, :erlang.unique_integer([:positive]), name: __MODULE__) do
+    case GenServer.start(__MODULE__, :erlang.unique_integer([:positive]), name: server()) do
       {:ok, _pid} -> :ok
       {:error, {:already_started, _pid}} -> :ok
     end
