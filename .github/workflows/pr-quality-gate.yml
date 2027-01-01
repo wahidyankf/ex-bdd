@@ -293,7 +293,12 @@ jobs:
           set -eu
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
             ./rhino gate run --surface pull-request --entry hex-package \
-            --base "${BASE_SHA}" --head "${HEAD_SHA}"
+            --base "${BASE_SHA}" --head "${HEAD_SHA}" || {
+            # rhino reports a failed gate without its child's output, so run the check again where its own failure
+            # message reaches the log. The step still fails.
+            ./hippo run --class ephemeral --resource-tier standard --disk-path . -- bash scripts/check-package.sh
+            exit 1
+          }
 
   # The Elixir and OTP matrix is a compatibility job outside the registry. Each pair
   # runs only `mix validate`, a mix alias that repeats the format, credo, compile, and

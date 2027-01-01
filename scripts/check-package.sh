@@ -18,8 +18,24 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-(cd "${root}" && mix deps.get --check-locked >/dev/null)
-(cd "${root}" && mix hex.build --output "${tmp}/package.tar" >/dev/null)
+# run_step <description> <command...>: runs one step with its output captured. A passing step prints nothing. A failing
+# step names itself and prints what it wrote, on stdout or stderr, before the check exits non-zero.
+run_step() {
+	local description="$1" output
+	shift
+	if ! output="$("$@" 2>&1)"; then
+		printf 'check-package: %s failed. Its output:\n%s\n' "${description}" "${output}" >&2
+		exit 1
+	fi
+}
+
+# in_root <command...>: runs a command from the repository root.
+in_root() {
+	(cd "${root}" && "$@")
+}
+
+run_step "mix deps.get --check-locked" in_root mix deps.get --check-locked
+run_step "mix hex.build" in_root mix hex.build --output "${tmp}/package.tar"
 
 tars=("${tmp}"/*.tar)
 if [[ "${#tars[@]}" -ne 1 ]] || [[ ! -f "${tars[0]}" ]]; then
