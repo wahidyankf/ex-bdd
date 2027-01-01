@@ -4,8 +4,7 @@ defmodule ExBdd.BeforeStepHooksTest do
   under a retry tag, and for a binary attachment listed in failure output.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule Steps do

@@ -70,7 +70,7 @@ defmodule ExBdd.StepRegistry do
     @spec display_pattern(t()) :: String.t()
     def display_pattern(%__MODULE__{kind: :expression, source: source}), do: source
 
-    def display_pattern(%__MODULE__{kind: :regex, matcher: {:regex, regex, _, _}}),
+    def display_pattern(%__MODULE__{kind: :regex, matcher: {:regex, regex, _anchored, _capture}}),
       do: inspect(regex)
   end
 
@@ -213,20 +213,22 @@ defmodule ExBdd.StepRegistry do
   # Identical regexes don't compile to structurally-equal structs, so they
   # are compared by source and flags.
   defp reject_duplicates!(definitions) do
-    definitions
-    |> Enum.group_by(&duplicate_key/1)
-    |> Enum.find_value(fn
-      {_key, [existing, duplicate | _]} -> {existing, duplicate}
-      _ -> nil
-    end)
-    |> case do
+    duplicate =
+      definitions
+      |> Enum.group_by(&duplicate_key/1)
+      |> Enum.find_value(fn
+        {_key, [existing, second | _more]} -> {existing, second}
+        _unique -> nil
+      end)
+
+    case duplicate do
       nil -> definitions
-      {existing, duplicate} -> raise_duplicate!(existing, duplicate)
+      {existing, second} -> raise duplicate_error(existing, second)
     end
   end
 
-  defp raise_duplicate!(existing, duplicate) do
-    raise """
+  defp duplicate_error(existing, duplicate) do
+    RuntimeError.exception("""
     Duplicate step definition: '#{Definition.display_pattern(duplicate)}'
 
     First defined in:
@@ -234,10 +236,10 @@ defmodule ExBdd.StepRegistry do
 
     Also defined in:
       #{duplicate.module} at #{duplicate.file}:#{duplicate.line}
-    """
+    """)
   end
 
-  defp duplicate_key(%Definition{kind: :regex, matcher: {:regex, regex, _, _}}),
+  defp duplicate_key(%Definition{kind: :regex, matcher: {:regex, regex, _anchored, _capture}}),
     do: {:regex, Regex.source(regex), Regex.opts(regex)}
 
   defp duplicate_key(%Definition{kind: :expression, source: source}), do: {:expression, source}

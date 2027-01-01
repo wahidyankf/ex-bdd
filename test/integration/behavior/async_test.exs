@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.AsyncTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/async_example.feature: Steps of an async scenario share its context
   test "steps of an async scenario share their context" do

@@ -4,7 +4,7 @@ defmodule ScenarioOutlineSteps do
 
   step "I have number {int}", %{args: [number]} = context do
     numbers = Map.get(context, :numbers, [])
-    Map.put(context, :numbers, numbers ++ [number])
+    Map.put(context, :numbers, [number | numbers])
   end
 
   step "I add the numbers", context do

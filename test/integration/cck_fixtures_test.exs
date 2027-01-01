@@ -23,25 +23,38 @@ defmodule ExBdd.CckFixturesTest do
       for {path, sha} <- manifest["files"],
           do: %{"path" => "devkit/samples/" <> path, "sha" => sha, "type" => "blob"}
 
-    missing =
-      manifest["samples"] --
-        Enum.map(Map.keys(manifest["files"]), &(String.split(&1, "/") |> hd()))
+    file_samples =
+      manifest["files"]
+      |> Map.keys()
+      |> Enum.map(fn path ->
+        path
+        |> String.split("/")
+        |> hd()
+      end)
 
-    tree =
+    missing = manifest["samples"] -- file_samples
+
+    tree_2 =
       tree ++
         Enum.map(
           missing,
           &%{"path" => "devkit/samples/#{&1}/README.md", "sha" => "unused", "type" => "blob"}
         )
 
-    assert :ok = ExBdd.CckFixtures.assert_upstream(%{"tree" => tree, "truncated" => false})
+    assert :ok = ExBdd.CckFixtures.assert_upstream(%{"tree" => tree_2, "truncated" => false})
+
+    changed_head =
+      tree_2
+      |> hd()
+      |> Map.put("sha", "changed")
 
     for bad <- [
           [
-            %{"path" => "devkit/samples/new/new.feature", "type" => "blob", "sha" => "new"} | tree
+            %{"path" => "devkit/samples/new/new.feature", "type" => "blob", "sha" => "new"}
+            | tree_2
           ],
-          tl(tree),
-          [Map.put(hd(tree), "sha", "changed") | tl(tree)]
+          tl(tree_2),
+          [changed_head | tl(tree_2)]
         ] do
       assert_raise ExUnit.AssertionError, fn ->
         ExBdd.CckFixtures.assert_upstream(%{"tree" => bad, "truncated" => false})

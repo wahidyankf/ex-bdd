@@ -4,32 +4,49 @@ defmodule ExBdd.CckFixtures do
 
   @root "test/fixtures/cck"
   @external_resource Path.join(@root, "upstream.json")
-  @manifest @root |> Path.join("upstream.json") |> File.read!() |> JSON.decode!()
+  @manifest @root
+            |> Path.join("upstream.json")
+            |> File.read!()
+            |> JSON.decode!()
 
+  @spec manifest() :: term()
   def manifest, do: @manifest
 
+  @spec assert_local() :: term()
   def assert_local do
-    files =
-      @root
-      |> Path.join("**/*")
-      |> Path.wildcard()
-      |> Enum.filter(&File.regular?/1)
-      |> Enum.map(&Path.relative_to(&1, @root))
-      |> Enum.reject(&(&1 in ["README.md", "upstream.json"]))
-      |> Enum.sort()
+    files = local_files()
 
-    assert files == @manifest["files"] |> Map.keys() |> Enum.sort(), "fixture inventory changed"
+    assert files ==
+             @manifest["files"]
+             |> Map.keys()
+             |> Enum.sort(),
+           "fixture inventory changed"
 
     for {path, expected} <- @manifest["files"] do
-      bytes = File.read!(Path.join(@root, path))
-
-      actual =
-        :crypto.hash(:sha, ["blob #{byte_size(bytes)}\0", bytes]) |> Base.encode16(case: :lower)
-
-      assert actual == expected, "fixture differs from pinned upstream: #{path}"
+      assert_digest(path, expected)
     end
   end
 
+  defp local_files do
+    @root
+    |> Path.join("**/*")
+    |> Path.wildcard()
+    |> Enum.filter(&File.regular?/1)
+    |> Enum.map(&Path.relative_to(&1, @root))
+    |> Enum.reject(&(&1 in ["README.md", "upstream.json"]))
+    |> Enum.sort()
+  end
+
+  defp assert_digest(path, expected) do
+    full_path = Path.join(@root, path)
+    bytes = File.read!(full_path)
+    digest = :crypto.hash(:sha, ["blob #{byte_size(bytes)}\0", bytes])
+    actual = Base.encode16(digest, case: :lower)
+
+    assert actual == expected, "fixture differs from pinned upstream: #{path}"
+  end
+
+  @spec assert_upstream(term()) :: term()
   def assert_upstream(tree) do
     refute tree["truncated"], "GitHub returned a truncated tree"
 
@@ -41,7 +58,11 @@ defmodule ExBdd.CckFixtures do
     samples =
       files
       |> Map.keys()
-      |> Enum.map(&(String.split(&1, "/") |> hd()))
+      |> Enum.map(fn path ->
+        path
+        |> String.split("/")
+        |> hd()
+      end)
       |> Enum.uniq()
       |> Enum.sort()
 

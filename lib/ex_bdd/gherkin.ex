@@ -227,7 +227,8 @@ defmodule ExBdd.Gherkin.Parser do
   It implements a subset of the Gherkin language focused on core BDD concepts.
   """
 
-  alias ExBdd.Gherkin.{Markdown, NimbleParser}
+  alias ExBdd.Gherkin.Markdown
+  alias ExBdd.Gherkin.NimbleParser
 
   @doc """
   Parses a Gherkin feature file from a string into structured data.

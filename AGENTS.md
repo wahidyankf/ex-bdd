@@ -36,9 +36,10 @@ mix test:e2e                      # test/e2e/, a consumer project; runs on main
 ./rhino gate run --surface pull-request --base <sha> --head <sha>
 ```
 
-`repo-config.yml` is the one gate registry. The husky hooks and `pr-quality-gate.yml` dispatch it through
-`./rhino gate run`. When a gate changes, keep the workflow's `--entry` selections and the README Gates table true.
-[Quality Gates](QUALITY_GATES.md) records the gate and stack decisions.
+`repo-config.yml` is the one gate registry. The hooks and `pr-quality-gate.yml` dispatch it through `./rhino gate run`.
+When a gate changes, keep the workflow's `--entry` selections and the README Gates table true.
+[Quality Gates](QUALITY_GATES.md) records the gate and stack decisions, and the
+[gate inventory](docs/reference/gate-inventory.md) lists each entry.
 
 - `specs/behaviours/` is the canonical behaviour corpus. Read the affected files before a change.
 - Work test-first: see the test fail for the stated reason, then implement.

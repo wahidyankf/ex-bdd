@@ -11,6 +11,7 @@ Two scripts and the set they read, deliberately separate:
 | `check.sh`              | what is outbound at a given surface                                 |
 | `outbound-preflight.sh` | whether any of it is prohibited                                     |
 | `shape-terms.txt`       | the generic private-metadata shapes screened for, alongside secrets |
+| `tests/`                | the test suite of the gate, run by `tests/run.sh`                   |
 
 The split is what lets the leaf be tested with synthetic inputs and no repository at all, and it is why the leaf never
 runs `git`.

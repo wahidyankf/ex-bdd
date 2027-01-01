@@ -28,6 +28,9 @@ defmodule ExBdd.Messages.Emitter do
   """
 
   alias ExBdd.Messages
+  alias ExBdd.Messages.HookBracket
+  alias ExBdd.Messages.StaticEnvelopes
+  alias ExBdd.Messages.StepEvents
   alias ExBdd.RunCoordinator
   alias ExBdd.StepRegistry
   alias ExBdd.TestCase
@@ -53,7 +56,7 @@ defmodule ExBdd.Messages.Emitter do
           non_neg_integer()
         ) :: :ok
   def configure(path, features_with_compilations, step_registry, hooks, _parameter_types, next_id) do
-    configure(path, features_with_compilations, step_registry, hooks, next_id)
+    StaticEnvelopes.configure(path, features_with_compilations, step_registry, hooks, next_id)
   end
 
   @doc false
@@ -66,77 +69,8 @@ defmodule ExBdd.Messages.Emitter do
           non_neg_integer()
         ) ::
           :ok
-  def configure(path, features_with_compilations, step_registry, hooks, next_id) do
-    feature_envelopes =
-      Enum.flat_map(features_with_compilations, fn {feature, compilation} ->
-        [
-          Messages.source(feature.file, feature.source),
-          Messages.gherkin_document(feature.file, compilation.document, compilation.comments)
-          | Enum.map(compilation.pickles, &Messages.pickle/1)
-        ]
-      end)
-
-    {step_definition_envelopes, step_definition_ids, next_id} =
-      step_definition_envelopes(step_registry, next_id)
-
-    {hook_envelopes, hook_ids, next_id} = hook_envelopes(hooks, next_id)
-
-    {parameter_type_envelopes, next_id} =
-      step_registry
-      |> StepRegistry.parameter_types()
-      |> parameter_type_envelopes(next_id)
-
-    envelopes =
-      [Messages.meta() | feature_envelopes] ++
-        step_definition_envelopes ++ hook_envelopes ++ parameter_type_envelopes
-
-    RunCoordinator.configure_messages(%{
-      path: path,
-      envelopes: envelopes,
-      next_id: next_id,
-      step_definition_ids: step_definition_ids,
-      hook_ids: hook_ids
-    })
-  end
-
-  # Definitions arrive in a stable (file, line) order, so their ids are
-  # deterministic across runs. Ids are keyed by the definition's position.
-  defp step_definition_envelopes(step_registry, next_id) do
-    definitions = StepRegistry.definitions(step_registry)
-    count = length(definitions)
-    ids = Enum.map(next_id..(next_id + count - 1)//1, &Integer.to_string/1)
-
-    envelopes = Enum.zip_with(ids, definitions, &Messages.step_definition/2)
-    ids_by_position = Map.new(Enum.zip(Enum.map(definitions, & &1.position), ids))
-
-    {envelopes, ids_by_position, next_id + count}
-  end
-
-  defp hook_envelopes(hooks, next_id) do
-    hooks
-    |> Enum.reduce({[], %{}, next_id}, fn {type, tag, name, ref}, {envelopes, ids, id} ->
-      envelope = Messages.hook(Integer.to_string(id), type, tag, name, hook_source(ref))
-      {[envelope | envelopes], Map.put(ids, ref, Integer.to_string(id)), id + 1}
-    end)
-    |> then(fn {envelopes, ids, id} -> {Enum.reverse(envelopes), ids, id} end)
-  end
-
-  # Hook macros don't record their definition line; the module's compile
-  # source at least names the file.
-  defp hook_source({module, _func_name}) do
-    case module.module_info(:compile)[:source] do
-      nil -> %{}
-      source -> %{uri: source |> to_string() |> Path.relative_to_cwd()}
-    end
-  end
-
-  defp parameter_type_envelopes(parameter_types, next_id) do
-    parameter_types
-    |> Enum.sort_by(fn {name, _definition} -> name end)
-    |> Enum.map_reduce(next_id, fn {_name, definition}, id ->
-      {Messages.parameter_type(Integer.to_string(id), definition), id + 1}
-    end)
-  end
+  defdelegate configure(path, features_with_compilations, step_registry, hooks, next_id),
+    to: ExBdd.Messages.StaticEnvelopes
 
   @doc false
   # Opens a message session for one test case: the recorder allocates ids
@@ -190,93 +124,25 @@ defmodule ExBdd.Messages.Emitter do
   end
 
   @doc false
-  # Builds the per-step message reference the runner threads into a test
-  # step's execution: ids plus the monotonic start time for duration.
-  @spec step_message(map() | nil, TestCase.HookStep.t() | TestCase.PickleTestStep.t()) ::
-          map() | nil
-  def step_message(nil, _test_step), do: nil
+  @typedoc false
+  @type step_message :: StepEvents.message() | nil
 
-  def step_message(session, test_step) do
-    %{
-      test_case_started_id: session.case_started_id,
-      test_step_id: Map.fetch!(session.step_ids, test_step.position),
-      started_at: System.monotonic_time(:nanosecond)
-    }
-  end
+  @spec step_message(map() | nil, TestCase.test_step()) :: step_message()
+  def step_message(session, test_step), do: StepEvents.step_message(session, test_step)
 
   @doc false
-  @spec step_started(map() | nil) :: :ok
-  def step_started(nil), do: :ok
-
-  def step_started(message) do
-    RunCoordinator.record_message(
-      {:step_started, message.test_case_started_id, message.test_step_id}
-    )
-
-    :ok
-  end
+  @spec step_started(step_message()) :: :ok
+  def step_started(message), do: StepEvents.step_started(message)
 
   @doc false
-  @spec step_finished(map() | nil, Messages.status(), String.t() | nil) :: :ok
-  def step_finished(message, status, error_message \\ nil)
-
-  def step_finished(nil, _status, _error_message), do: :ok
-
-  def step_finished(message, status, error_message) do
-    duration = System.monotonic_time(:nanosecond) - message.started_at
-
-    RunCoordinator.record_message(
-      {:step_finished, message.test_case_started_id, message.test_step_id, status, duration,
-       error_message}
-    )
-
-    :ok
-  end
+  @spec step_finished(step_message(), Messages.status(), String.t() | nil) :: :ok
+  def step_finished(message, status, error_message \\ nil),
+    do: StepEvents.step_finished(message, status, error_message)
 
   @doc false
-  # Builds the around-callback `ExBdd.Hooks` uses to bracket each
-  # scenario hook with testStepStarted/testStepFinished events, injecting
-  # the hook's own message reference so attachments recorded inside it land
-  # on the hook's test step. Returns nil (hooks then run unbracketed) when
-  # the session is nil.
+  # Builds the around-callback `ExBdd.Hooks` uses to bracket each scenario hook
+  # with testStepStarted/testStepFinished events. The bracket lives in
+  # `ExBdd.Messages.HookBracket`; this function keeps the session-level entry point.
   @spec hook_around(map() | nil) :: ExBdd.Hooks.around() | nil
-  def hook_around(nil), do: nil
-
-  def hook_around(session) do
-    fn hook_step, hook_fun ->
-      message = step_message(session, hook_step)
-      step_started(message)
-      run_bracketed_hook(message, hook_fun)
-    end
-  end
-
-  defp run_bracketed_hook(message, hook_fun) do
-    overrides = %{
-      ex_bdd_message_ref: %{
-        test_case_started_id: message.test_case_started_id,
-        test_step_id: message.test_step_id
-      }
-    }
-
-    result = hook_fun.(overrides)
-    {status, status_message} = hook_result(result)
-    step_finished(message, status, status_message)
-    result
-  catch
-    kind, reason ->
-      step_finished(message, :failed, Exception.format_banner(kind, reason))
-      :erlang.raise(kind, reason, __STACKTRACE__)
-  end
-
-  # Before-hook results arrive as control tuples ({:halted, ...} from the
-  # hooks module, {:error, ...} verbatim); after-hook results are raw return
-  # values — including bare :skipped/:pending signals, which per CCK
-  # semantics mark only the hook itself. Anything else counts as passed.
-  defp hook_result({:halted, status, reason}), do: {status, reason}
-  defp hook_result({:error, reason}), do: {:failed, inspect(reason)}
-  defp hook_result(:pending), do: {:pending, nil}
-  defp hook_result(:skipped), do: {:skipped, nil}
-  defp hook_result({:pending, message}) when is_binary(message), do: {:pending, message}
-  defp hook_result({:skipped, reason}) when is_binary(reason), do: {:skipped, reason}
-  defp hook_result(_result), do: {:passed, nil}
+  def hook_around(session), do: HookBracket.around(session)
 end

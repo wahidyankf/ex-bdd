@@ -3,7 +3,7 @@ defmodule RulesSteps do
   import ExUnit.Assertions
 
   step "a ledger entry for {string}", %{args: [entry]} = context do
-    %{ledger: Map.get(context, :ledger, []) ++ [entry]}
+    %{ledger: [entry | Map.get(context, :ledger, [])]}
   end
 
   step "I total the ledger", context do

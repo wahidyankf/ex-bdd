@@ -18,16 +18,10 @@ defmodule ExBdd.Gherkin.NimbleParser do
 
   import NimbleParsec
 
-  alias ExBdd.Gherkin.{
-    Background,
-    Examples,
-    Feature,
-    Rule,
-    Scenario,
-    ScenarioOutline,
-    Step,
-    Tables
-  }
+  alias ExBdd.Gherkin.NimbleParser.Sections
+  alias ExBdd.Gherkin.NimbleParser.Tokens
+  alias ExBdd.Gherkin.ParseError
+  alias ExBdd.Gherkin.Tables
 
   # ============================================================
   # LEVEL 1: PRIMITIVES
@@ -46,9 +40,7 @@ defmodule ExBdd.Gherkin.NimbleParser do
   eol = choice([ignore(newline), eos()])
 
   # Rest of line (everything until newline), trimmed
-  rest_of_line =
-    utf8_string([not: ?\n, not: ?\r], min: 0)
-    |> map({String, :trim, []})
+  rest_of_line = map(utf8_string([not: ?\n, not: ?\r], min: 0), {String, :trim, []})
 
   # Blank line (optional whitespace followed by newline)
   blank_line =
@@ -77,43 +69,37 @@ defmodule ExBdd.Gherkin.NimbleParser do
 
   # Step keywords (case-sensitive per Gherkin spec)
   step_keyword =
-    choice([
-      string("Given"),
-      string("When"),
-      string("Then"),
-      string("And"),
-      string("But"),
-      string("*")
-    ])
-    |> label("step keyword (Given, When, Then, And, But, or *)")
+    label(
+      choice([
+        string("Given"),
+        string("When"),
+        string("Then"),
+        string("And"),
+        string("But"),
+        string("*")
+      ]),
+      "step keyword (Given, When, Then, And, But, or *)"
+    )
 
   # Section keywords
-  feature_keyword =
-    string("Feature:")
-    |> label("Feature:")
+  feature_keyword = label(string("Feature:"), "Feature:")
 
-  background_keyword =
-    string("Background:")
-    |> label("Background:")
+  background_keyword = label(string("Background:"), "Background:")
 
   # "Example:" is the spec synonym for "Scenario:". No conflict with
   # "Examples:" — the colon position differs, so neither prefix-matches
   # the other.
-  scenario_keyword =
-    choice([string("Scenario:"), string("Example:")])
-    |> label("Scenario:")
+  scenario_keyword = label(choice([string("Scenario:"), string("Example:")]), "Scenario:")
 
-  rule_keyword =
-    string("Rule:")
-    |> label("Rule:")
+  rule_keyword = label(string("Rule:"), "Rule:")
 
   scenario_outline_keyword =
-    choice([string("Scenario Outline:"), string("Scenario Template:")])
-    |> label("Scenario Outline:")
+    label(
+      choice([string("Scenario Outline:"), string("Scenario Template:")]),
+      "Scenario Outline:"
+    )
 
-  examples_keyword =
-    choice([string("Examples:"), string("Scenarios:")])
-    |> label("Examples:")
+  examples_keyword = label(choice([string("Examples:"), string("Scenarios:")]), "Examples:")
 
   # ============================================================
   # LEVEL 3: ELEMENTS
@@ -123,19 +109,19 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # Single tag: @tag_name, line-wrapped so each tag carries its own source
   # line (for Cucumber Messages tag locations)
   tag =
-    ignore(string("@"))
-    |> line(utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?-], min: 1))
-    |> reduce({__MODULE__, :build_tag, []})
-    |> label("tag name")
+    label(
+      reduce(
+        line(ignore(string("@")), utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?-], min: 1)),
+        {__MODULE__, :build_tag, []}
+      ),
+      "tag name"
+    )
 
   # Tag line: @tag1 @tag2 @tag3
   tag_line =
     optional_ws
     |> concat(tag)
-    |> repeat(
-      ignore(horizontal_ws)
-      |> concat(tag)
-    )
+    |> repeat(concat(ignore(horizontal_ws), tag))
     |> concat(eol)
     |> wrap()
     |> label("tag line")
@@ -144,9 +130,7 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # Blank and comment lines may be interspersed (e.g. between two @tag lines,
   # or between the last @tag and the following keyword). flatten_tags filters
   # to {name, line} tuples so skippable_line's empty output is harmless.
-  tags =
-    repeat(choice([tag_line, skippable_line]))
-    |> reduce({__MODULE__, :flatten_tags, []})
+  tags = reduce(repeat(choice([tag_line, skippable_line])), {__MODULE__, :flatten_tags, []})
 
   # --- Data Tables ---
   # Table row: | cell1 | cell2 | cell3 |
@@ -156,16 +140,13 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # Each row carries its source line (for Cucumber Messages locations).
   table_row =
     optional_ws
-    |> line(string("|") |> utf8_string([not: ?\n, not: ?\r], min: 0))
+    |> line(utf8_string(string("|"), [not: ?\n, not: ?\r], min: 0))
     |> concat(eol)
     |> reduce({__MODULE__, :build_table_row, []})
     |> label("table row")
 
   # Full data table
-  datatable =
-    times(table_row, min: 1)
-    |> tag(:datatable)
-    |> label("data table")
+  datatable = label(tag(times(table_row, min: 1), :datatable), "data table")
 
   # --- DocStrings ---
   # Gherkin supports two docstring delimiters: """ and ``` (backticks).
@@ -175,11 +156,10 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # follow the opening delimiter.
   docstring_for = fn delimiter ->
     # Content line (anything that's not this docstring's closing delimiter)
+    closing_guard = lookahead_not(concat(optional_ws, string(delimiter)))
+
     content_line =
-      lookahead_not(
-        optional_ws
-        |> concat(string(delimiter))
-      )
+      closing_guard
       |> concat(utf8_string([not: ?\n, not: ?\r], min: 0))
       |> ignore(newline)
 
@@ -188,10 +168,7 @@ defmodule ExBdd.Gherkin.NimbleParser do
     # itself is threaded through as a reduce argument — it is part of the
     # gherkinDocument docString node.
     optional_ws
-    |> line(
-      ignore(string(delimiter))
-      |> concat(rest_of_line |> unwrap_and_tag(:media_type))
-    )
+    |> line(concat(ignore(string(delimiter)), unwrap_and_tag(rest_of_line, :media_type)))
     |> concat(eol)
     |> repeat(content_line)
     |> concat(optional_ws)
@@ -201,23 +178,21 @@ defmodule ExBdd.Gherkin.NimbleParser do
   end
 
   docstring =
-    choice([docstring_for.(~s(""")), docstring_for.("```")])
-    |> unwrap_and_tag(:docstring)
-    |> label("docstring")
+    label(
+      unwrap_and_tag(choice([docstring_for.(~s(""")), docstring_for.("```")]), :docstring),
+      "docstring"
+    )
 
   # ============================================================
   # LEVEL 4: STEPS
   # ============================================================
 
   # Step text (everything after keyword until end of line)
-  step_text =
-    ignore(horizontal_ws)
-    |> concat(rest_of_line)
+  step_text = concat(ignore(horizontal_ws), rest_of_line)
 
   # Section markers that stop step parsing
   section_marker =
-    optional_ws
-    |> choice([
+    choice(optional_ws, [
       scenario_keyword,
       scenario_outline_keyword,
       examples_keyword,
@@ -227,8 +202,10 @@ defmodule ExBdd.Gherkin.NimbleParser do
     ])
 
   # Complete step with optional docstring/datatable attachment
+  step_guard = lookahead_not(section_marker)
+
   step =
-    lookahead_not(section_marker)
+    step_guard
     |> concat(optional_ws)
     |> line(concat(step_keyword, step_text))
     |> concat(eol)
@@ -238,13 +215,10 @@ defmodule ExBdd.Gherkin.NimbleParser do
 
   # Multiple steps (also skip blank/comment lines between steps)
   steps =
-    repeat(
-      choice([
-        step,
-        lookahead_not(section_marker) |> concat(skippable_line)
-      ])
+    reduce(
+      repeat(choice([step, concat(lookahead_not(section_marker), skippable_line)])),
+      {__MODULE__, :filter_steps, []}
     )
-    |> reduce({__MODULE__, :filter_steps, []})
 
   # ============================================================
   # LEVEL 4.5: DESCRIPTIONS
@@ -260,16 +234,15 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # end of input.
   description_line_content =
     choice([
-      utf8_string([not: ?\n, not: ?\r], min: 1) |> concat(eol),
-      newline |> replace("")
+      concat(utf8_string([not: ?\n, not: ?\r], min: 1), eol),
+      replace(newline, "")
     ])
 
   # At feature level there are no steps yet, so lines starting with step
   # keywords (including * bullets) are still description.
-  feature_description_line =
+  feature_section_keyword =
     lookahead_not(
-      optional_ws
-      |> choice([
+      choice(optional_ws, [
         background_keyword,
         scenario_keyword,
         scenario_outline_keyword,
@@ -278,23 +251,29 @@ defmodule ExBdd.Gherkin.NimbleParser do
         string("@")
       ])
     )
-    |> lookahead_not(optional_ws |> concat(string("#")))
+
+  feature_description_line =
+    feature_section_keyword
+    |> lookahead_not(concat(optional_ws, string("#")))
     |> concat(description_line_content)
 
   feature_description =
-    repeat(choice([comment_line, feature_description_line]))
-    |> reduce({__MODULE__, :build_description, []})
-    |> unwrap_and_tag(:description)
+    unwrap_and_tag(
+      reduce(
+        repeat(choice([comment_line, feature_description_line])),
+        {__MODULE__, :build_description, []}
+      ),
+      :description
+    )
 
   # Inside a section, a line starting with a step keyword belongs to the
   # steps (the keyword must be followed by whitespace, so words like
   # "Givenness" stay description). Table rows and docstring delimiters
   # terminate the description so malformed placement still errors.
-  section_description_line =
+  section_keyword =
     lookahead_not(
-      optional_ws
-      |> choice([
-        step_keyword |> concat(horizontal_ws),
+      choice(optional_ws, [
+        concat(step_keyword, horizontal_ws),
         background_keyword,
         scenario_keyword,
         scenario_outline_keyword,
@@ -306,13 +285,20 @@ defmodule ExBdd.Gherkin.NimbleParser do
         string("```")
       ])
     )
-    |> lookahead_not(optional_ws |> concat(string("#")))
+
+  section_description_line =
+    section_keyword
+    |> lookahead_not(concat(optional_ws, string("#")))
     |> concat(description_line_content)
 
   section_description =
-    repeat(choice([comment_line, section_description_line]))
-    |> reduce({__MODULE__, :build_description, []})
-    |> unwrap_and_tag(:description)
+    unwrap_and_tag(
+      reduce(
+        repeat(choice([comment_line, section_description_line])),
+        {__MODULE__, :build_description, []}
+      ),
+      :description
+    )
 
   # ============================================================
   # LEVEL 5: SCENARIOS
@@ -320,9 +306,7 @@ defmodule ExBdd.Gherkin.NimbleParser do
 
   # --- Background ---
   # Background section name (optional text after Background:)
-  background_name =
-    ignore(background_keyword)
-    |> concat(rest_of_line)
+  background_name = concat(ignore(background_keyword), rest_of_line)
 
   # Background parser
   background =
@@ -330,7 +314,7 @@ defmodule ExBdd.Gherkin.NimbleParser do
     |> line(background_name)
     |> concat(eol)
     |> concat(section_description)
-    |> concat(steps |> tag(:steps))
+    |> concat(tag(steps, :steps))
     |> reduce({__MODULE__, :build_background, []})
     |> unwrap_and_tag(:background)
     |> label("background section")
@@ -338,40 +322,38 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # --- Examples ---
   # The keyword actually used ("Examples"/"Scenarios") is kept for the
   # gherkinDocument message (#28)
-  examples_name =
-    examples_keyword
-    |> unwrap_and_tag(:keyword)
-    |> concat(rest_of_line)
+  examples_name = concat(unwrap_and_tag(examples_keyword, :keyword), rest_of_line)
 
   # Lookahead to verify Examples: keyword follows tags (with optional
   # interspersed blank/comment lines, matching the `tags` combinator above).
+  examples_gap = repeat(choice([tag_line, skippable_line]))
+
   examples_lookahead =
     lookahead(
-      repeat(choice([tag_line, skippable_line]))
+      examples_gap
       |> concat(optional_ws)
       |> concat(examples_keyword)
     )
 
   # Examples block (tags + name + description + table)
+  examples_skip = ignore(blank_lines)
+
   examples_block =
-    ignore(blank_lines)
+    examples_skip
     |> concat(examples_lookahead)
-    |> concat(tags |> tag(:tags))
+    |> concat(tag(tags, :tags))
     |> concat(optional_ws)
     |> line(examples_name)
     |> concat(eol)
     |> concat(section_description)
-    |> concat(times(table_row, min: 1) |> tag(:table))
+    |> concat(tag(times(table_row, min: 1), :table))
     |> reduce({__MODULE__, :build_examples, []})
     |> label("examples block")
 
   # --- Scenario ---
   # The keyword actually used ("Scenario"/"Example") is kept for the
   # gherkinDocument message (#28)
-  scenario_name =
-    scenario_keyword
-    |> unwrap_and_tag(:keyword)
-    |> concat(rest_of_line)
+  scenario_name = concat(unwrap_and_tag(scenario_keyword, :keyword), rest_of_line)
 
   # Regular scenario parser
   scenario =
@@ -381,17 +363,14 @@ defmodule ExBdd.Gherkin.NimbleParser do
     |> line(scenario_name)
     |> concat(eol)
     |> concat(section_description)
-    |> concat(steps |> tag(:steps))
+    |> concat(tag(steps, :steps))
     |> reduce({__MODULE__, :build_scenario, []})
     |> label("scenario")
 
   # --- Scenario Outline ---
   # The keyword actually used ("Scenario Outline"/"Scenario Template") is
   # kept for the gherkinDocument message (#28)
-  outline_name =
-    scenario_outline_keyword
-    |> unwrap_and_tag(:keyword)
-    |> concat(rest_of_line)
+  outline_name = concat(unwrap_and_tag(scenario_outline_keyword, :keyword), rest_of_line)
 
   # Scenario outline with examples
   scenario_outline =
@@ -401,36 +380,31 @@ defmodule ExBdd.Gherkin.NimbleParser do
     |> line(outline_name)
     |> concat(eol)
     |> concat(section_description)
-    |> concat(steps |> tag(:steps))
-    |> concat(times(examples_block, min: 1) |> tag(:examples))
+    |> concat(tag(steps, :steps))
+    |> concat(tag(times(examples_block, min: 1), :examples))
     |> reduce({__MODULE__, :build_scenario_outline, []})
     |> label("scenario outline")
 
   # Scenario or scenario outline
-  scenario_definition =
-    ignore(blank_lines)
-    |> choice([
-      scenario_outline,
-      scenario
-    ])
+  scenario_definition = choice(ignore(blank_lines), [scenario_outline, scenario])
 
   # --- Rule ---
-  rule_name =
-    ignore(rule_keyword)
-    |> concat(rest_of_line)
+  rule_name = concat(ignore(rule_keyword), rest_of_line)
 
   # A rule groups scenarios and may carry its own background. Scenarios
   # following a Rule: header belong to that rule (rules cannot be "closed",
   # so each rule's repeat consumes everything until the next Rule: or EOF).
+  rule_blank = ignore(blank_lines)
+
   rule =
-    ignore(blank_lines)
-    |> concat(tags |> tag(:tags))
+    rule_blank
+    |> concat(tag(tags, :tags))
     |> concat(optional_ws)
     |> line(rule_name)
     |> concat(eol)
     |> concat(section_description)
     |> optional(background)
-    |> concat(repeat(scenario_definition) |> tag(:scenarios))
+    |> concat(tag(repeat(scenario_definition), :scenarios))
     |> reduce({__MODULE__, :build_rule, []})
     |> label("rule section")
 
@@ -439,22 +413,22 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # ============================================================
 
   # Feature name
-  feature_name =
-    ignore(feature_keyword)
-    |> ignore(optional(horizontal_ws))
-    |> concat(rest_of_line)
+  feature_name = concat(ignore(ignore(feature_keyword), optional(horizontal_ws)), rest_of_line)
 
   # Full feature file parser
+  feature_blank = ignore(blank_lines)
+  feature_title = unwrap_and_tag(line(feature_name), :name)
+
   feature =
-    ignore(blank_lines)
-    |> concat(tags |> tag(:tags))
+    feature_blank
+    |> concat(tag(tags, :tags))
     |> concat(optional_ws)
-    |> concat(line(feature_name) |> unwrap_and_tag(:name))
+    |> concat(feature_title)
     |> concat(eol)
     |> concat(feature_description)
     |> optional(background)
-    |> concat(repeat(scenario_definition) |> tag(:scenarios))
-    |> concat(repeat(rule) |> tag(:rules))
+    |> concat(tag(repeat(scenario_definition), :scenarios))
+    |> concat(tag(repeat(rule), :rules))
     |> reduce({__MODULE__, :build_feature, []})
     |> label("feature")
 
@@ -464,38 +438,92 @@ defmodule ExBdd.Gherkin.NimbleParser do
 
   defparsec(:parse_feature, feature)
 
+  @doc false
+  defdelegate build_tag(args), to: Tokens
+
+  @doc false
+  defdelegate build_docstring(args, delimiter), to: Tokens
+
+  @doc false
+  defdelegate build_table_row(args), to: Tokens
+
+  @doc false
+  defdelegate join_docstring(lines), to: Tokens
+
+  @doc false
+  defdelegate build_description(lines), to: Tokens
+
+  @doc false
+  defdelegate filter_steps(items), to: Tokens
+
+  @doc false
+  defdelegate flatten_tags(tag_lines), to: Tokens
+
+  @doc false
+  defdelegate build_step(args), to: Tokens
+
+  @doc false
+  defdelegate build_background(args), to: Sections
+
+  @doc false
+  defdelegate build_examples(args), to: Sections
+
+  @doc false
+  defdelegate build_scenario(args), to: Sections
+
+  @doc false
+  defdelegate build_scenario_outline(args), to: Sections
+
+  @doc false
+  defdelegate build_rule(args), to: Sections
+
+  @doc false
+  defdelegate build_feature(args), to: Sections
+
   @doc """
   Parses a Gherkin feature file string into structured data.
 
   Returns a `%ExBdd.Gherkin.Feature{}` struct on success.
   Raises `ExBdd.Gherkin.ParseError` on failure.
   """
+  @spec parse(String.t()) :: ExBdd.Gherkin.Feature.t()
   def parse(gherkin_string) do
     # The source is parsed as-is (leading blank lines included) so every
     # recorded line matches the text the feature's source points at.
     case parse_feature(gherkin_string) do
-      {:ok, [feature], rest, _context, {line, line_offset}, offset} ->
-        # Trailing whitespace is benign; non-whitespace content means the
-        # parser silently stopped mid-file (e.g. on a malformed line).
-        # Raising prevents scenarios from being dropped without notice.
-        if String.trim(rest) != "" do
-          raise ExBdd.Gherkin.ParseError,
-            message: "a step, table row, doc string, tag, comment or keyword line",
-            line: line,
-            column: error_column(gherkin_string, line_offset, offset, rest),
-            rest: error_snippet(rest)
-        end
+      {:ok, [feature], rest, _context, position, offset} ->
+        finish_parse(gherkin_string, feature, rest, position, offset)
 
-        feature |> put_comments(gherkin_string) |> Tables.validate!(gherkin_string)
-
-      {:error, message, rest, _context, {line, line_offset}, offset} ->
-        raise ExBdd.Gherkin.ParseError,
-          # ParseError.message/1 supplies the "Expected"
-          message: String.replace_prefix(message, "expected ", ""),
-          line: line,
-          column: error_column(gherkin_string, line_offset, offset, rest),
-          rest: error_snippet(rest)
+      {:error, message, rest, _context, position, offset} ->
+        raise parse_failure(gherkin_string, message, rest, position, offset)
     end
+  end
+
+  defp finish_parse(gherkin_string, feature, rest, {line, line_offset}, offset) do
+    # Trailing whitespace is benign; non-whitespace content means the
+    # parser silently stopped mid-file (e.g. on a malformed line).
+    # Raising prevents scenarios from being dropped without notice.
+    if String.trim(rest) != "" do
+      raise ExBdd.Gherkin.ParseError,
+        message: "a step, table row, doc string, tag, comment or keyword line",
+        line: line,
+        column: error_column(gherkin_string, line_offset, offset, rest),
+        rest: error_snippet(rest)
+    end
+
+    feature
+    |> put_comments(gherkin_string)
+    |> Tables.validate!(gherkin_string)
+  end
+
+  # ParseError.message/1 supplies the "Expected"
+  defp parse_failure(gherkin_string, message, rest, {line, line_offset}, offset) do
+    ParseError.exception(
+      message: String.replace_prefix(message, "expected ", ""),
+      line: line,
+      column: error_column(gherkin_string, line_offset, offset, rest),
+      rest: error_snippet(rest)
+    )
   end
 
   # NimbleParsec reports the byte offset where the error line starts and
@@ -510,8 +538,11 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # The line parsing stopped on, trimmed and capped like the Markdown
   # parser's snippets.
   defp error_snippet(rest) do
-    [line | _] = String.split(rest, ~r/\r?\n/, parts: 2)
-    line |> String.trim() |> String.slice(0, 50)
+    [line | _remainder] = String.split(rest, ~r/\r?\n/, parts: 2)
+
+    line
+    |> String.trim()
+    |> String.slice(0, 50)
   end
 
   # Comment lines are content-less to the grammar (skipped like blank
@@ -527,12 +558,18 @@ defmodule ExBdd.Gherkin.NimbleParser do
       lines
       |> Enum.with_index()
       |> Enum.filter(fn {text, index} ->
-        String.starts_with?(String.trim_leading(text), "#") and
+        comment_line?(text) and
           not MapSet.member?(docstring_lines, index)
       end)
       |> Enum.map(fn {text, index} -> {index, String.trim_trailing(text)} end)
 
     %{feature | comments: comments}
+  end
+
+  defp comment_line?(text) do
+    text
+    |> String.trim_leading()
+    |> String.starts_with?("#")
   end
 
   defp docstring_line_ranges(feature, lines) do
@@ -552,337 +589,17 @@ defmodule ExBdd.Gherkin.NimbleParser do
   # combinator consumed, so it always exists in a parsed feature.
   defp closing_delimiter_line(lines, from, delimiter) do
     Enum.find(from..(length(lines) - 1), from, fn index ->
-      lines |> Enum.at(index, "") |> String.trim() == delimiter
+      text = Enum.at(lines, index, "")
+      String.trim(text) == delimiter
     end)
   end
 
   defp all_steps(feature) do
-    backgrounds =
-      [feature.background | Enum.map(feature.rules, & &1.background)]
-      |> Enum.reject(&is_nil/1)
-
+    rule_backgrounds = Enum.map(feature.rules, & &1.background)
+    backgrounds = Enum.reject([feature.background | rule_backgrounds], &is_nil/1)
     scenarios = feature.scenarios ++ Enum.flat_map(feature.rules, & &1.scenarios)
 
     Enum.flat_map(backgrounds ++ scenarios, & &1.steps)
-  end
-
-  # ============================================================
-  # BUILD HELPERS (post_traverse callbacks)
-  # ============================================================
-
-  @doc false
-  # A tag as {name, line} from the line-wrapped tag name.
-  def build_tag([{[name], {line, _offset}}]) do
-    {name, line - 1}
-  end
-
-  @doc false
-  # Builds the {content, media_type, line, delimiter} tuple for a docstring
-  # from the parser output: the line-wrapped opening (carrying the tagged
-  # media type) followed by the raw content lines. The delimiter arrives as
-  # a reduce argument from the per-delimiter combinator.
-  def build_docstring([{[{:media_type, media_type}], {line, _offset}} | lines], delimiter) do
-    media_type = if media_type == "", do: nil, else: media_type
-    {join_docstring(lines), media_type, line - 1, delimiter}
-  end
-
-  @doc false
-  # A table row as {cells, line}.
-  def build_table_row([{parts, {line, _offset}}]) do
-    {parts |> Enum.join() |> Tables.cells(), line - 1}
-  end
-
-  @doc false
-  def join_docstring(lines) do
-    # Find minimum indentation of non-empty lines
-    min_indent =
-      lines
-      |> Enum.reject(&(&1 == ""))
-      |> Enum.map(&count_leading_spaces/1)
-      |> Enum.min(fn -> 0 end)
-
-    # Strip baseline indentation from each line
-    lines
-    |> Enum.map_join("\n", &strip_indent(&1, min_indent))
-    |> String.trim_trailing()
-  end
-
-  @doc false
-  # Joins captured description lines: dedents to the minimum indentation of
-  # non-blank lines, preserves interior blank lines, and drops leading and
-  # trailing blank lines.
-  def build_description(lines) do
-    lines
-    |> Enum.map(&String.trim_trailing/1)
-    |> join_docstring()
-    |> String.trim_leading("\n")
-  end
-
-  defp count_leading_spaces(line) do
-    line
-    |> String.graphemes()
-    |> Enum.take_while(&(&1 == " " or &1 == "\t"))
-    |> length()
-  end
-
-  defp strip_indent(line, amount) when amount > 0 do
-    String.slice(line, amount, String.length(line))
-  end
-
-  defp strip_indent(line, _amount), do: line
-
-  @doc false
-  def filter_steps(items) do
-    Enum.filter(items, &is_struct(&1, Step))
-  end
-
-  @doc false
-  def flatten_tags(tag_lines) do
-    # tag_lines is a list of lists (each tag_line is wrapped).
-    # Flatten to a single list of {name, line} tuples.
-    tag_lines
-    |> List.flatten()
-    |> Enum.filter(&is_tuple/1)
-  end
-
-  # Splits extract_tagged's {name, line} tag tuples into the parallel
-  # `tags` / `tag_lines` struct fields.
-  defp split_tags(args) do
-    args
-    |> extract_tagged(:tags)
-    |> Enum.unzip()
-  end
-
-  @doc false
-  def build_step(args) do
-    # args structure: [{[keyword, text], {line, _offset}}, optional_attachment]
-    {step_data, attachment} = extract_step_parts(args)
-    {[keyword, text], {line_num, _offset}} = step_data
-
-    add_step_attachment(
-      %Step{keyword: keyword, text: text, line: line_num - 1},
-      attachment
-    )
-  end
-
-  defp add_step_attachment(step, nil), do: step
-
-  defp add_step_attachment(step, {:docstring, {content, media_type, line, delimiter}}) do
-    %{
-      step
-      | docstring: content,
-        docstring_media_type: media_type,
-        docstring_line: line,
-        docstring_delimiter: delimiter
-    }
-  end
-
-  defp add_step_attachment(step, {:datatable, rows}) do
-    {cells, lines} = Enum.unzip(rows)
-    %{step | datatable: cells, datatable_lines: lines}
-  end
-
-  defp extract_step_parts([{_data, {_line, _offset}} = step_data]) do
-    {step_data, nil}
-  end
-
-  defp extract_step_parts([{_data, {_line, _offset}} = step_data, attachment]) do
-    {step_data, attachment}
-  end
-
-  @doc false
-  def build_background(args) do
-    steps = extract_tagged(args, :steps)
-    {name, line_num} = extract_background_name(args)
-
-    %Background{
-      name: name,
-      steps: steps,
-      description: extract_tagged_single(args, :description) || "",
-      line: if(line_num, do: line_num - 1, else: nil)
-    }
-  end
-
-  defp extract_background_name(args),
-    do: extract_name_from_args(args, [:steps, :description])
-
-  @doc false
-  def build_examples(args) do
-    {tags, tag_lines} = split_tags(args)
-    table = extract_tagged(args, :table)
-    {name, line_num} = extract_examples_name(args)
-
-    [{header, header_line} | body_rows] = table
-    {body, body_lines} = Enum.unzip(body_rows)
-
-    %Examples{
-      name: name,
-      description: extract_tagged_single(args, :description) || "",
-      tags: tags,
-      tag_lines: tag_lines,
-      table_header: header,
-      table_header_line: header_line,
-      table_body: body,
-      table_body_lines: body_lines,
-      line: if(line_num, do: line_num - 1, else: nil),
-      keyword: extract_line_keyword(args, "Examples")
-    }
-  end
-
-  defp extract_examples_name(args),
-    do: extract_name_from_args(args, [:tags, :table, :description])
-
-  defp extract_scenario_name(args),
-    do: extract_name_from_args(args, [:tags, :steps, :examples, :description])
-
-  defp extract_rule_name(args),
-    do: extract_name_from_args(args, [:tags, :description, :background, :scenarios])
-
-  defp extract_name_from_args([{tag, _} | rest], skip_tags) when is_atom(tag) do
-    if tag in skip_tags,
-      do: extract_name_from_args(rest, skip_tags),
-      else: {"", nil}
-  end
-
-  # Section header whose keyword was captured (tagged :keyword inside the
-  # line-wrapped contents): the name is whatever follows the keyword
-  defp extract_name_from_args([{[{:keyword, _} | name_parts], {line, _}} | _], _),
-    do: {name_parts |> Enum.join() |> String.trim(), line}
-
-  defp extract_name_from_args([{[name], {line, _}} | _], _) when is_binary(name),
-    do: {String.trim(name), line}
-
-  defp extract_name_from_args([{name, {line, _}} | _], _) when is_binary(name),
-    do: {String.trim(name), line}
-
-  defp extract_name_from_args([[name] | _], _) when is_binary(name),
-    do: {String.trim(name), nil}
-
-  defp extract_name_from_args([name | _], _) when is_binary(name),
-    do: {String.trim(name), nil}
-
-  defp extract_name_from_args(_, _), do: {"", nil}
-
-  # The section keyword as used in the source (e.g. "Example" for a scenario,
-  # "Scenarios" for an examples block), without the trailing colon.
-  defp extract_line_keyword(args, default) do
-    Enum.find_value(args, default, fn
-      {[{:keyword, keyword} | _], {_line, _offset}} -> String.trim_trailing(keyword, ":")
-      _other -> nil
-    end)
-  end
-
-  @doc false
-  def build_scenario(args) do
-    {tags, tag_lines} = split_tags(args)
-    steps = extract_tagged(args, :steps)
-    {name, line_num} = extract_scenario_name(args)
-
-    %Scenario{
-      name: name,
-      description: extract_tagged_single(args, :description) || "",
-      steps: steps,
-      tags: tags,
-      tag_lines: tag_lines,
-      line: if(line_num, do: line_num - 1, else: nil),
-      keyword: extract_line_keyword(args, "Scenario")
-    }
-  end
-
-  @doc false
-  def build_scenario_outline(args) do
-    {tags, tag_lines} = split_tags(args)
-    steps = extract_tagged(args, :steps)
-    examples = extract_tagged(args, :examples)
-    {name, line_num} = extract_scenario_name(args)
-
-    %ScenarioOutline{
-      name: name,
-      description: extract_tagged_single(args, :description) || "",
-      steps: steps,
-      tags: tags,
-      tag_lines: tag_lines,
-      examples: examples,
-      line: if(line_num, do: line_num - 1, else: nil),
-      keyword: extract_line_keyword(args, "Scenario Outline")
-    }
-  end
-
-  @doc false
-  def build_rule(args) do
-    {tags, tag_lines} = split_tags(args)
-    scenarios = extract_tagged(args, :scenarios)
-    background = extract_tagged_single(args, :background)
-    {name, line_num} = extract_rule_name(args)
-
-    %Rule{
-      name: name,
-      description: extract_tagged_single(args, :description) || "",
-      tags: tags,
-      tag_lines: tag_lines,
-      background: background,
-      scenarios: scenarios,
-      line: if(line_num, do: line_num - 1, else: nil)
-    }
-  end
-
-  @doc false
-  def build_feature(args) do
-    {tags, tag_lines} = split_tags(args)
-    background = extract_tagged_single(args, :background)
-    scenarios = extract_tagged(args, :scenarios)
-    rules = extract_tagged(args, :rules)
-
-    {name, line_num} =
-      case extract_tagged_single(args, :name) do
-        {[name], {line, _offset}} when is_binary(name) -> {name, line}
-        _other -> {"", nil}
-      end
-
-    %Feature{
-      name: name,
-      description: extract_tagged_single(args, :description) || "",
-      tags: tags,
-      tag_lines: tag_lines,
-      background: background,
-      scenarios: scenarios,
-      rules: rules,
-      line: if(line_num, do: line_num - 1, else: nil)
-    }
-  end
-
-  # Extract tagged values from args list (returns list)
-  # For :table, we need to preserve row structure
-  defp extract_tagged(args, tag) do
-    case Enum.find(args, fn
-           {^tag, _} -> true
-           _ -> false
-         end) do
-      {^tag, values} when tag == :table ->
-        # Table rows: unwrap one level but preserve row structure
-        case values do
-          [rows] when is_list(rows) and is_list(hd(rows)) -> rows
-          rows -> rows
-        end
-
-      {^tag, values} ->
-        List.flatten([values])
-
-      nil ->
-        []
-    end
-  end
-
-  # Extract single tagged value (returns value or nil)
-  defp extract_tagged_single(args, tag) do
-    case Enum.find(args, fn
-           {^tag, _} -> true
-           _ -> false
-         end) do
-      {^tag, value} when is_list(value) -> List.first(value)
-      {^tag, value} -> value
-      nil -> nil
-    end
   end
 end
 
@@ -897,7 +614,7 @@ defmodule ExBdd.Gherkin.ParseError do
 
   defexception [:message, :line, :column, :rest, :file]
 
-  @impl true
+  @impl Exception
   def message(%{message: msg, rest: rest} = error) do
     snippet = if rest && rest != "", do: ~s(\nNear: "#{rest}..."), else: ""
 

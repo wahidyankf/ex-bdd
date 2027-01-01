@@ -5,10 +5,9 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
   checklist.
   """
 
-  use ExBdd.BehaviorCase
-  @moduletag :integration
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
+  @moduletag :integration
 
   defmodule Types do
     use ExBdd.ParameterTypes
@@ -27,7 +26,7 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
 
     parameter_type(:explosive,
       regexp: ~r/TNT/,
-      transform: fn _ -> raise "transformer exploded" end
+      transform: fn _value -> raise "transformer exploded" end
     )
   end
 
@@ -88,7 +87,11 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
     # Looks the ship up in state the before hook sets up
     parameter_type(:ship,
       regexp: ~r/ship-\d/,
-      transform: fn name -> Map.fetch!(Process.get(:fleet, %{}), name) end
+      transform: fn name ->
+        :fleet
+        |> Process.get(%{})
+        |> Map.fetch!(name)
+      end
     )
 
     # Raises on its first call only
@@ -97,7 +100,9 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
       transform: fn value ->
         Collector.record(:fragile_transform)
 
-        if Collector.events() |> Enum.count(&(&1 == :fragile_transform)) < 2 do
+        recorded = Collector.events()
+
+        if Enum.count(recorded, &(&1 == :fragile_transform)) < 2 do
           raise "transformer exploded"
         end
 
@@ -146,7 +151,9 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
     step "a step that fails the first time", _context do
       Collector.record(:flaky_step)
 
-      if Collector.events() |> Enum.count(&(&1 == :flaky_step)) < 2 do
+      recorded = Collector.events()
+
+      if Enum.count(recorded, &(&1 == :flaky_step)) < 2 do
         raise "flaky step failed"
       end
 

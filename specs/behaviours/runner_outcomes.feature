@@ -11,7 +11,7 @@ Feature: Runner outcomes for steps that error, pend, or have no binding
   # Behaviour: BH-47
   # Exemption(e2e): run outcomes are read only from the runner's result values; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: A step that returns pending fails its scenario and skips the rest
+  Scenario: A pending step fails its scenario and skips the rest
     When the sub-run "a step returns pending" runs
     Then the sub-run has 1 failure and 0 passed
     And the sub-run events are "pending_attempt"

@@ -253,10 +253,10 @@ defmodule ExBdd.Hooks do
     Module.put_attribute(caller_module, :ex_bdd_hook_names, [func_name | defined])
 
     quote do
-      def unquote(func_name)(unquote(context_var)), do: unquote(block)
+      def unquote(String.to_atom(func_name))(unquote(context_var)), do: unquote(block)
 
       @ex_bdd_hooks {unquote(hook_type), unquote(tag), unquote(name),
-                     {__MODULE__, unquote(func_name)}}
+                     {__MODULE__, unquote(String.to_atom(func_name))}}
     end
   end
 
@@ -268,9 +268,11 @@ defmodule ExBdd.Hooks do
     end
   end
 
-  defp hook_func_name(type, nil, nil), do: :"#{type}_global"
-  defp hook_func_name(type, tag, nil), do: :"#{type}_#{slug(String.trim_leading(tag, "@"))}"
-  defp hook_func_name(type, _tag, name), do: :"#{type}_named_#{slug(name)}"
+  defp hook_func_name(type, nil, nil), do: "#{type}_global"
+
+  defp hook_func_name(type, tag, nil), do: "#{type}_#{slug(String.trim_leading(tag, "@"))}"
+
+  defp hook_func_name(type, _tag, name), do: "#{type}_named_#{slug(name)}"
 
   defp slug(text) do
     text
@@ -290,7 +292,7 @@ defmodule ExBdd.Hooks do
   defmacro __before_compile__(_env) do
     quote do
       def __ex_bdd_hooks__ do
-        @ex_bdd_hooks |> Enum.reverse()
+        Enum.reverse(@ex_bdd_hooks)
       end
     end
   end
@@ -308,8 +310,7 @@ defmodule ExBdd.Hooks do
   @doc false
   @spec collect_hooks([module()]) :: [hook()]
   def collect_hooks(modules) do
-    modules
-    |> Enum.flat_map(fn module ->
+    Enum.flat_map(modules, fn module ->
       # ensure_loaded?: hook modules may be compiled into an application
       # (e.g. under test/support) rather than loaded via Code.require_file;
       # function_exported? alone would silently drop them.
@@ -336,7 +337,7 @@ defmodule ExBdd.Hooks do
         # Handle both with and without @ prefix
         tag in tags or String.trim_leading(tag, "@") in tags
 
-      _ ->
+      _unmatched ->
         false
     end)
     |> Enum.map(fn {_type, _tag, name, hook_ref} -> {name, hook_ref} end)
@@ -385,7 +386,7 @@ defmodule ExBdd.Hooks do
   # HookStep, or a before_step hook — and is what `around` receives.
   defp run_halting_hooks(hooks, context, around) do
     Enum.reduce(hooks, {:ok, context}, fn
-      _hook, {:error, _, _} = error ->
+      _hook, {:error, _status, _reason} = error ->
         error
 
       _hook, {:halted, _status, _reason} = halted ->
@@ -436,7 +437,7 @@ defmodule ExBdd.Hooks do
       keyword when is_list(keyword) ->
         {:ok, Map.merge(context, Map.new(keyword))}
 
-      {:error, _} = error ->
+      {:error, _reason} = error ->
         error
 
       other ->

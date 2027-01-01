@@ -2,14 +2,17 @@ name: PR quality gate
 
 # The one hosted gate for this repository. It replaces ci.yml and quality.yml.
 #
-# Gates come from the registry in `repo-config.yml`, dispatched through the pinned
-# RHINO wrapper. Each job names its registry entries with `--entry`, so every
-# pull-request entry runs in exactly one job (C1). The Elixir and OTP matrix is the
-# one job outside the registry: each pair runs only `mix validate`, and the registry
-# entries run once, on the pinned toolchain, in `elixir-entries`.
+# Gates come from the registry in `repo-config.yml`, dispatched through the pinned RHINO wrapper. Each job names its
+# registry entries with `--entry`, so every pull-request entry runs in exactly one job (C1). The Elixir and OTP matrix
+# is the one job outside the registry: each pair runs only `mix validate`, and the registry entries run once, on the
+# pinned toolchain, in the jobs below. The live CCK provenance lookup is one step of `elixir-entries`, outside the
+# registry, because it reads GitHub.
 #
-# The main surface runs after a push to main. A pull request never runs it, and
-# the aggregate job checks that each job ran or was skipped as its event expects.
+# Node, pnpm, Python, uv, ShellCheck, and shfmt come from .mise.toml through the pinned mise action, which pins one
+# release of each tool. Elixir and OTP come from the pinned setup-beam action, matching .mise.toml.
+#
+# The main surface runs after a push to main. A pull request never runs it, and the aggregate job checks that each job
+# ran or was skipped as its event expects.
 #
 # Compute runs under the pinned HIPPO wrapper, as the hooks do.
 #
@@ -28,12 +31,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Documents, repository state, and the registry's own checks. Node only.
+  # Documents, repository state, the registry's own checks, and the Python tooling. Node and Python only.
   documents:
     name: Documents and repository checks
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # The range entries read the immutable base and head from the commits
       # themselves, so the full history must be present.
@@ -41,16 +44,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      # Every tool comes from .mise.toml, which pins one release of each, so a runner's image cannot move them.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.6
-          install_args: node pnpm
+          install_args: node pnpm python uv shellcheck shfmt
 
       - name: Retire bundled npm and npx
-        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
+
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- uv sync --locked
 
       # Proves the pinned RHINO release resolves and verifies on an empty cache.
       - name: Pinned RHINO bootstrap
@@ -69,12 +74,16 @@ jobs:
           ./hippo run --class ephemeral --resource-tier light --disk-path . -- \
             ./rhino gate run --surface pull-request \
             --entry format-check --entry markdown-line-length \
-            --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests --entry ci-node-npm-tests --entry format-staged-tests \
+            --entry js-lint --entry js-typecheck --entry js-audit --entry js-toolchain --entry js-toolchain-tests \
+            --entry ci-node-npm-tests --entry format-staged-tests --entry shell-lint-tests \
+            --entry shellcheck --entry shfmt --entry release-tests \
+            --entry wrapper-tests \
             --entry word-budget --entry internal-links --entry mermaid \
-            --entry md-naming --entry directory-map \
+            --entry md-naming --entry md-frontmatter --entry md-heading-hierarchy --entry readme-index --entry directory-map \
             --entry repo-config --entry gate-registry --entry gate-wiring \
             --entry behaviour-coverage \
             --entry tracked-paths --entry tracked-paths-tests \
+            --entry semgrep --entry semgrep-tests --entry pip-audit \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
   # Hygiene for every change: the public-safety screens and the commit-message lint.
@@ -88,14 +97,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.6
           install_args: node pnpm
 
       - name: Retire bundled npm and npx
-        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
@@ -113,7 +121,7 @@ jobs:
             --entry commit-message \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
-  # The Elixir-dependent entries of the pull-request surface, on the pinned toolchain.
+  # The Elixir-dependent entries of the pull-request surface that are not a test run, on the pinned toolchain.
   elixir-entries:
     name: Elixir entries
     if: github.event_name == 'pull_request'
@@ -124,22 +132,22 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
+      # format-staged needs the Node formatter and the Python tooling is not used here; the pins match .mise.toml.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.6
           install_args: node pnpm
 
       - name: Retire bundled npm and npx
-        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
       # The Elixir and OTP versions match .mise.toml.
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          elixir-version: "1.20.4"
-          otp-version: "29.1.2"
+          elixir-version: "1.20.5"
+          otp-version: "29.2"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -161,9 +169,9 @@ jobs:
           export PATH="${GITHUB_WORKSPACE}/node_modules/.bin:${PATH}"
           ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
             ./rhino gate run --surface pull-request \
-            --entry format-staged --entry mix-format --entry mix-credo \
-            --entry mix-compile --entry mix-test --entry mix-test-integration \
-            --entry hex-package \
+            --entry format-staged --entry mix-format --entry mix-credo --entry mix-compile --entry mix-docs \
+            --entry dialyzer --entry hex-audit --entry deps-audit --entry deps-unused \
+            --entry check-package-tests \
             --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
       # Outside the registry: a GitHub lookup of the pinned CCK fixtures. It does not
@@ -172,12 +180,131 @@ jobs:
         run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix run scripts/check_cck.exs
         env:
           MIX_ENV: test
-          GH_TOKEN: ${{ github.token }}
+          # The job's own read-only token (workflow permissions: contents read). The script reads it under this name,
+          # so no ambient GH_TOKEN or GITHUB_TOKEN reaches gh.
+          CCK_LOOKUP_TOKEN: ${{ github.token }}
+
+  # The unit test run, on its own job so that a failure names it. It runs the same pinned toolchain.
+  mix-test:
+    name: Mix test
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29.2"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-test-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-test-
+
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
+
+      - name: Run the unit tests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
+            ./rhino gate run --surface pull-request --entry mix-test \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}"
+
+  # The integration test run, on its own job.
+  mix-test-integration:
+    name: Mix integration tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29.2"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-mix-integration-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-mix-integration-
+
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
+
+      - name: Run the integration tests
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
+            ./rhino gate run --surface pull-request --entry mix-test-integration \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}"
+
+  # The Hex package check, on its own job. It resolves dependencies from the lock only.
+  hex-package:
+    name: Hex package
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          elixir-version: "1.20.5"
+          otp-version: "29.2"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            deps
+            _build
+          key: ${{ runner.os }}-hex-package-${{ hashFiles('mix.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-hex-package-
+
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
+
+      - name: Run the Hex package entry
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          ./hippo run --class ephemeral --resource-tier standard --disk-path . -- \
+            ./rhino gate run --surface pull-request --entry hex-package \
+            --base "${BASE_SHA}" --head "${HEAD_SHA}" || {
+            # rhino reports a failed gate without its child's output, so run the check again where its own failure
+            # message reaches the log. The step still fails.
+            ./hippo run --class ephemeral --resource-tier standard --disk-path . -- bash scripts/check-package.sh
+            exit 1
+          }
 
   # The Elixir and OTP matrix is a compatibility job outside the registry. Each pair
   # runs only `mix validate`, a mix alias that repeats the format, credo, compile, and
   # test commands and adds hex audit, unused-dependency, release-script, and package
-  # build checks. The 1.20.4 and 29.1.2 pair matches .mise.toml.
+  # build checks. The 1.20.5 and 29.2 pair matches .mise.toml. Every pin is an exact patch release, at least seven days
+  # old when pinned; docs/reference/stack.md lists them.
   elixir:
     name: Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}
     if: github.event_name == 'pull_request'
@@ -191,13 +318,13 @@ jobs:
       matrix:
         include:
           - elixir: "1.18.0"
-            otp: "26"
-          - elixir: "1.19"
-            otp: "28"
-          - elixir: "1.20.4"
-            otp: "28"
-          - elixir: "1.20.4"
-            otp: "29.1.2"
+            otp: "26.2.5.21"
+          - elixir: "1.19.7"
+            otp: "28.5.0.11"
+          - elixir: "1.20.5"
+            otp: "28.5.0.11"
+          - elixir: "1.20.5"
+            otp: "29.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -220,32 +347,33 @@ jobs:
       - run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix validate
 
   # The main surface, after a push to main. It runs every registry entry with a main
-  # run-on, which repeats most pull-request entries on the merged tree and adds test-e2e.
+  # run-on, which repeats the pull-request entries on the merged tree and adds test-e2e.
   main-surface:
     name: Main surface
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      # Node and pnpm come from .mise.toml, which pins one patch release, so a runner's image cannot move the tools.
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.12.6
-          install_args: node pnpm
+          install_args: node pnpm python uv shellcheck shfmt
 
       - name: Retire bundled npm and npx
-        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"
+        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- pnpm install --frozen-lockfile
 
+      - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- uv sync --locked
+
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
-          elixir-version: "1.20.4"
-          otp-version: "29.1.2"
+          elixir-version: "1.20.5"
+          otp-version: "29.2"
 
       - run: ./hippo run --class transactional --resource-tier standard --disk-path . -- mix deps.get
 
@@ -261,7 +389,17 @@ jobs:
   # result fails the aggregate.
   quality-gate:
     name: quality-gate
-    needs: [documents, public-safety, elixir-entries, elixir, main-surface]
+    needs:
+      [
+        documents,
+        public-safety,
+        elixir-entries,
+        mix-test,
+        mix-test-integration,
+        hex-package,
+        elixir,
+        main-surface,
+      ]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -274,9 +412,9 @@ jobs:
           set -eu
           if [ "${EVENT}" = "push" ]; then
             ran="main-surface"
-            skipped="documents public-safety elixir-entries elixir"
+            skipped="documents public-safety elixir-entries mix-test mix-test-integration hex-package elixir"
           else
-            ran="documents public-safety elixir-entries elixir"
+            ran="documents public-safety elixir-entries mix-test mix-test-integration hex-package elixir"
             skipped="main-surface"
           fi
           failed=0

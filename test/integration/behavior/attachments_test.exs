@@ -9,17 +9,18 @@ defmodule ExBdd.AttachmentsTest do
   and surface in step-failure output.
   """
 
-  use ExBdd.BehaviorCase
-  @moduletag :integration
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.Attachment
+  @moduletag :integration
 
   defmodule Steps do
     use ExBdd.StepDefinition
 
     # 0..9 are all valid UTF-8 bytes, which is exactly why binary data must
     # be marked explicitly with {:bytes, ...} rather than sniffed
-    @ten_bytes :binary.list_to_bin(Enum.to_list(0..9))
+    @ten_bytes 0..9
+               |> Enum.to_list()
+               |> :binary.list_to_bin()
     @fake_pdf <<"%PDF-1.4", 0, 255, 254, "fake">>
 
     step "the string {string} is attached as {string}", %{args: [text, media_type]} = context do
@@ -43,7 +44,11 @@ defmodule ExBdd.AttachmentsTest do
 
     step "an array with {int} bytes is attached as {string}",
          %{args: [size, media_type]} = context do
-      data = :binary.list_to_bin(Enum.to_list(0..(size - 1)))
+      data =
+        0..(size - 1)
+        |> Enum.to_list()
+        |> :binary.list_to_bin()
+
       ExBdd.attach(context, {:bytes, data}, media_type)
     end
 
@@ -61,6 +66,7 @@ defmodule ExBdd.AttachmentsTest do
       raise "whoops"
     end
 
+    @spec ten_bytes() :: term()
     def ten_bytes, do: @ten_bytes
   end
 
@@ -91,7 +97,10 @@ defmodule ExBdd.AttachmentsTest do
       assert %Attachment{body: "hello", media_type: "text/x.cucumber.log+plain"} =
                by_scenario["Log text"]
 
-      assert %Attachment{media_type: "text/x.cucumber.log+plain", body: "This displays a " <> _} =
+      assert %Attachment{
+               media_type: "text/x.cucumber.log+plain",
+               body: "This displays a " <> _rest
+             } =
                by_scenario["Log ANSI coloured text"]
 
       # Docstring content attaches verbatim

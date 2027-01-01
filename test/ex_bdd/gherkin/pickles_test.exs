@@ -1,7 +1,10 @@
 defmodule ExBdd.Gherkin.PicklesTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{Parser, Pickle, Pickles, PickleStep}
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.Pickle
+  alias ExBdd.Gherkin.Pickles
+  alias ExBdd.Gherkin.PickleStep
 
   defp compile(source, opts \\ []) do
     file = Keyword.get(opts, :file, "test/fixtures/generated/pickles_test.feature")
@@ -16,7 +19,13 @@ defmodule ExBdd.Gherkin.PicklesTest do
   # All ids assigned anywhere in the document (nodes, tags, rows).
   defp document_ids(node) when is_map(node) do
     own = if Map.has_key?(node, :id), do: [node.id], else: []
-    own ++ Enum.flat_map(Map.values(node), &document_ids/1)
+
+    child_ids =
+      node
+      |> Map.values()
+      |> Enum.flat_map(&document_ids/1)
+
+    own ++ child_ids
   end
 
   defp document_ids(nodes) when is_list(nodes), do: Enum.flat_map(nodes, &document_ids/1)
@@ -189,7 +198,7 @@ defmodule ExBdd.Gherkin.PicklesTest do
             Given a step
         """)
 
-      assert [%{background: background_node}, %{scenario: _}] = document.children
+      assert [%{background: background_node}, %{scenario: _scenario}] = document.children
       assert background_node.keyword == "Background"
       assert background_node.name == "named setup"
       assert [%{text: "a common step"}] = background_node.steps
@@ -328,7 +337,11 @@ defmodule ExBdd.Gherkin.PicklesTest do
 
       assert_raise RuntimeError,
                    ~r/Scenario Outline 'Missing examples' has no Examples section/,
-                   fn -> Pickles.compile(Map.put(feature, :file, "f.feature")) end
+                   fn ->
+                     feature
+                     |> Map.put(:file, "f.feature")
+                     |> Pickles.compile()
+                   end
     end
   end
 
@@ -398,7 +411,7 @@ defmodule ExBdd.Gherkin.PicklesTest do
 
       assert [%{rule_name: nil}, %{rule_name: "business rule"}] = pickles
 
-      assert [%{scenario: _}, %{rule: rule_node}] = document.children
+      assert [%{scenario: _scenario}, %{rule: rule_node}] = document.children
       assert rule_node.keyword == "Rule"
       assert rule_node.name == "business rule"
       assert [%{scenario: %{name: "ruled"}}] = rule_node.children
@@ -439,7 +452,9 @@ defmodule ExBdd.Gherkin.PicklesTest do
       # Unique, and exactly the sequence [start_id, next_id)
       assert Enum.uniq(all_ids) == all_ids
 
-      assert Enum.sort(Enum.map(all_ids, &String.to_integer/1)) ==
+      assert all_ids
+             |> Enum.map(&String.to_integer/1)
+             |> Enum.sort() ==
                Enum.to_list(100..(next_id - 1))
 
       # Everything a pickle references exists in the document
@@ -508,7 +523,6 @@ defmodule ExBdd.Gherkin.PicklesTest do
 
     stripped = %{examples | line: examples_line, table_header_line: nil, table_body_lines: nil}
 
-    %{feature | scenarios: [%{outline | examples: [stripped]}]}
-    |> Pickles.compile()
+    Pickles.compile(%{feature | scenarios: [%{outline | examples: [stripped]}]})
   end
 end

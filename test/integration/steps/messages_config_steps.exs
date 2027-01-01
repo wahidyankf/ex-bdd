@@ -28,10 +28,19 @@ defmodule MessagesConfigSteps do
   end
 
   step "the messages config file holds a testRunStarted envelope", context do
-    lines = context.messages_path |> File.read!() |> String.split("\n", trim: true)
+    lines =
+      context.messages_path
+      |> File.read!()
+      |> String.split("\n", trim: true)
+
     File.rm(context.messages_path)
 
-    types = Enum.flat_map(lines, fn line -> line |> JSON.decode!() |> Map.keys() end)
+    types =
+      Enum.flat_map(lines, fn line ->
+        line
+        |> JSON.decode!()
+        |> Map.keys()
+      end)
 
     assert "testRunStarted" in types
     assert context.config_run.failures == 1

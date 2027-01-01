@@ -10,7 +10,12 @@ defmodule AdvancedSteps do
     assert context.datatable.maps == [%{"key" => "setup", "value" => "true"}]
 
     # Pass data from the table to the next step
-    Map.put(context, :setup_value, context.datatable.maps |> List.first() |> Map.get("value"))
+    setup_value =
+      context.datatable.maps
+      |> List.first()
+      |> Map.get("value")
+
+    Map.put(context, :setup_value, setup_value)
   end
 
   # Test step with docstring

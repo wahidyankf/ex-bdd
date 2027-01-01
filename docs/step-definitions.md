@@ -82,6 +82,8 @@ step "the order status is {atom}", %{args: [status]} = context do
 end
 ```
 
+`{atom}` creates atoms from feature text, so do not feed generated or untrusted text into feature files.
+
 ### Multiple Parameters
 
 When a step has multiple parameters, you can pattern match on all of them:

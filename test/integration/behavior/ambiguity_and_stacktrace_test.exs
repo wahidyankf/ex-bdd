@@ -4,10 +4,9 @@ defmodule ExBdd.AmbiguityAndStacktraceTest do
   frames (#22).
   """
 
-  use ExBdd.BehaviorCase
-  @moduletag :integration
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
+  @moduletag :integration
 
   defmodule AmbiguousSteps do
     use ExBdd.StepDefinition
@@ -153,8 +152,12 @@ defmodule ExBdd.AmbiguityAndStacktraceTest do
       [test] = run.module.__ex_unit__().tests
       assert test.tags.scenario_line == 4
 
-      stacktrace_section = run.output |> String.split("stacktrace:") |> List.last()
-      [first_frame | _] = stacktrace_section |> String.split("\n", trim: true)
+      stacktrace_section =
+        run.output
+        |> String.split("stacktrace:")
+        |> List.last()
+
+      [first_frame | _rest] = String.split(stacktrace_section, "\n", trim: true)
       assert first_frame =~ "test/fixtures/generated/leading_blank_lines.feature:6"
 
       [%{"gherkinDocument" => %{"feature" => feature}}] =
@@ -208,8 +211,12 @@ defmodule ExBdd.AmbiguityAndStacktraceTest do
 
       assert run.failures == 1
 
-      stacktrace_section = run.output |> String.split("stacktrace:") |> List.last()
-      [first_frame, second_frame | _] = stacktrace_section |> String.split("\n", trim: true)
+      stacktrace_section =
+        run.output
+        |> String.split("stacktrace:")
+        |> List.last()
+
+      [first_frame, second_frame | _rest] = String.split(stacktrace_section, "\n", trim: true)
 
       # First frame: the failing step's line in the feature file
       assert first_frame =~ "test/fixtures/generated/stack_frames.feature:4"
@@ -233,8 +240,12 @@ defmodule ExBdd.AmbiguityAndStacktraceTest do
 
       assert run.failures == 1
 
-      stacktrace_section = run.output |> String.split("stacktrace:") |> List.last()
-      [first_frame | _] = stacktrace_section |> String.split("\n", trim: true)
+      stacktrace_section =
+        run.output
+        |> String.split("stacktrace:")
+        |> List.last()
+
+      [first_frame | _rest] = String.split(stacktrace_section, "\n", trim: true)
 
       assert first_frame =~ "test/fixtures/generated/missing_frames.feature:3"
       refute run.output =~ "lib/ex_bdd/runtime.ex"
@@ -264,8 +275,12 @@ defmodule ExBdd.AmbiguityAndStacktraceTest do
         assert run.failures == 1
         refute run.output =~ "\e["
 
-        stacktrace_section = run.output |> String.split("stacktrace:") |> List.last()
-        [first_frame | _] = String.split(stacktrace_section, "\n", trim: true)
+        stacktrace_section =
+          run.output
+          |> String.split("stacktrace:")
+          |> List.last()
+
+        [first_frame | _rest] = String.split(stacktrace_section, "\n", trim: true)
         assert first_frame =~ "test/fixtures/generated/plain_output.feature:4"
       after
         Application.put_env(:elixir, :ansi_enabled, ansi_before)

@@ -79,6 +79,7 @@ defmodule ExBdd.CckApproval do
   fails with the first differing envelope pair (or the two envelope-type
   sequences when the streams have different shapes).
   """
+  @spec assert_equivalent(term(), term(), term()) :: term()
   def assert_equivalent(actual, reference, opts \\ []) do
     ExBdd.CckStream.assert_valid(actual)
     ExBdd.CckStream.assert_valid(reference)
@@ -116,6 +117,7 @@ defmodule ExBdd.CckApproval do
   @doc """
   Normalizes a decoded envelope stream per the module documentation.
   """
+  @spec normalize(term(), term()) :: term()
   def normalize(envelopes, opts \\ []) do
     dropped = @dropped_envelopes ++ Keyword.get(opts, :drop, [])
 
@@ -127,7 +129,11 @@ defmodule ExBdd.CckApproval do
     |> canonicalize_ids()
   end
 
-  defp envelope_type(envelope), do: envelope |> Map.keys() |> List.first()
+  defp envelope_type(envelope) do
+    envelope
+    |> Map.keys()
+    |> List.first()
+  end
 
   # -- field scrubbing --------------------------------------------------
 
@@ -181,15 +187,19 @@ defmodule ExBdd.CckApproval do
     {definitions, rest} =
       Enum.split_with(envelopes, &(envelope_type(&1) in @definition_envelopes))
 
-    definitions = Enum.sort_by(definitions, &sort_key/1)
+    definitions_2 = Enum.sort_by(definitions, &sort_key/1)
 
     case Enum.split_while(rest, &(envelope_type(&1) != "testRunStarted")) do
-      {statics, [] = _no_run} -> statics ++ definitions
-      {statics, run} -> statics ++ definitions ++ run
+      {statics, [] = _no_run} -> statics ++ definitions_2
+      {statics, run} -> statics ++ definitions_2 ++ run
     end
   end
 
-  defp sort_key(envelope), do: envelope |> drop_ids() |> JSON.encode!()
+  defp sort_key(envelope) do
+    envelope
+    |> drop_ids()
+    |> JSON.encode!()
+  end
 
   # The reference emits every testCase directly after testRunStarted; this
   # implementation emits each one as its scenario starts. Hoist them (in
@@ -208,7 +218,7 @@ defmodule ExBdd.CckApproval do
 
   defp drop_ids(map) when is_map(map) do
     map
-    |> Map.reject(fn {key, _} -> id_key?(key) end)
+    |> Map.reject(fn {key, _value} -> id_key?(key) end)
     |> Map.new(fn {key, value} -> {key, drop_ids(value)} end)
   end
 
@@ -226,18 +236,30 @@ defmodule ExBdd.CckApproval do
   end
 
   defp canon_node(map, mapping) when is_map(map) do
-    # Assign a canonical id to this node's own "id" before resolving any
-    # references in sibling or child fields.
-    {map, mapping} =
-      case map do
-        %{"id" => id} ->
-          canonical = Integer.to_string(map_size(mapping))
-          {%{map | "id" => canonical}, Map.put(mapping, id, canonical)}
+    {owned, owned_mapping} = assign_own_id(map, mapping)
+    canon_children(owned, owned_mapping)
+  end
 
-        _ ->
-          {map, mapping}
-      end
+  defp canon_node(list, mapping) when is_list(list),
+    do: Enum.map_reduce(list, mapping, &canon_node/2)
 
+  defp canon_node(value, mapping), do: {value, mapping}
+
+  # Assign a canonical id to this node's own "id" before resolving any
+  # references in sibling or child fields.
+  defp assign_own_id(map, mapping) do
+    case map do
+      %{"id" => id} ->
+        size = map_size(mapping)
+        canonical = Integer.to_string(size)
+        {%{map | "id" => canonical}, Map.put(mapping, id, canonical)}
+
+      _other ->
+        {map, mapping}
+    end
+  end
+
+  defp canon_children(map, mapping) do
     map
     |> Enum.sort()
     |> Enum.map_reduce(mapping, fn
@@ -245,24 +267,23 @@ defmodule ExBdd.CckApproval do
         {{"id", value}, mapping}
 
       {key, value}, mapping ->
-        cond do
-          String.ends_with?(key, "Ids") ->
-            {{key, Enum.map(value, &resolve(&1, mapping, key))}, mapping}
-
-          String.ends_with?(key, "Id") ->
-            {{key, resolve(value, mapping, key)}, mapping}
-
-          true ->
-            canon_entry(key, value, mapping)
-        end
+        canon_field(key, value, mapping)
     end)
     |> then(fn {entries, mapping} -> {Map.new(entries), mapping} end)
   end
 
-  defp canon_node(list, mapping) when is_list(list),
-    do: Enum.map_reduce(list, mapping, &canon_node/2)
+  defp canon_field(key, value, mapping) do
+    cond do
+      String.ends_with?(key, "Ids") ->
+        {{key, Enum.map(value, &resolve(&1, mapping, key))}, mapping}
 
-  defp canon_node(value, mapping), do: {value, mapping}
+      String.ends_with?(key, "Id") ->
+        {{key, resolve(value, mapping, key)}, mapping}
+
+      true ->
+        canon_entry(key, value, mapping)
+    end
+  end
 
   defp canon_entry(key, value, mapping) do
     {value, mapping} = canon_node(value, mapping)
@@ -274,7 +295,7 @@ defmodule ExBdd.CckApproval do
       %{^id => canonical} ->
         canonical
 
-      _ ->
+      _other ->
         flunk("referential consistency violation: #{key} references undefined id #{inspect(id)}")
     end
   end

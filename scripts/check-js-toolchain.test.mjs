@@ -31,8 +31,8 @@ const mergeFile = (...lines) =>
 
 await test("the managed CI Node retirement handles npm, recovery, and untrusted paths", () => {
   const result = spawnSync(
-    "python3",
-    ["-I", "-B", "scripts/test-ci-node-npm.py"],
+    "sh",
+    ["-c", "umask 022; exec node --test scripts/retire-ci-node-npm.test.mjs"],
     { cwd: root, encoding: "utf8" },
   );
   assert.equal(result.status, 0, result.stderr);
@@ -48,7 +48,7 @@ const setupStep = [
 /** @type {[string, string]} */
 const retireStep = [
   "      - name: Retire bundled npm from managed Node",
-  '        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+  '        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
 ];
 /** @type {string[]} */
 const installStep = [
@@ -125,6 +125,21 @@ function assertNodeProvisioning(runChecker) {
       "the retired shape",
       workflowText(jobText("test", setupStep, retireStep, installStep)),
       0,
+    ],
+    [
+      "the retirement without NODE_OPTIONS cleared",
+      workflowText(
+        jobText(
+          "test",
+          setupStep,
+          [
+            retireStep[0],
+            '        run: node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
+          ],
+          installStep,
+        ),
+      ),
+      1,
     ],
     [
       "two jobs, each retired",
@@ -273,7 +288,7 @@ function assertNodeProvisioning(runChecker) {
           setupStep,
           [
             retireStep[0],
-            '        run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)" || true',
+            '        run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)" || true',
           ],
           installStep,
         ),
@@ -1243,7 +1258,7 @@ function assertNodeProvisioning(runChecker) {
   const retireAnchor = [
     "x-retire: &retire",
     "  name: Retire bundled npm from managed Node",
-    '  run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+    '  run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
   ];
   /** @type {[string, string, number][]} */
   const mergeCases = [
@@ -1255,7 +1270,7 @@ function assertNodeProvisioning(runChecker) {
         "    with:",
         "      install_args: node pnpm",
         "  - name: Retire bundled npm from managed Node",
-        '    run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+        '    run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
         "  - run: pnpm install --frozen-lockfile",
         "jobs:",
         "  test:",
@@ -1374,7 +1389,7 @@ function assertNodeProvisioning(runChecker) {
         "  steps:",
         "    - uses: jdx/mise-action@1234",
         "    - name: Retire bundled npm from managed Node",
-        '      run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+        '      run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
         "      shell: bash",
         "    - run: pnpm install --frozen-lockfile",
         "      shell: bash",
@@ -1418,7 +1433,7 @@ function assertNodeProvisioning(runChecker) {
         "    - uses: jdx/mise-action@1234",
         "    - name: Retire bundled npm from managed Node",
         "      shell: bash",
-        '      run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+        '      run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
         "    - name: Install locked dependencies",
         "      if: inputs.run-pnpm-install == 'true'",
         "      shell: bash",
@@ -1435,7 +1450,7 @@ function assertNodeProvisioning(runChecker) {
         "    - uses: jdx/mise-action@1234",
         "    - name: Retire bundled npm from managed Node",
         "      shell: echo {0}",
-        '      run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"',
+        '      run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"',
         "    - run: pnpm install --frozen-lockfile",
         "      shell: bash",
       ),
@@ -1666,6 +1681,10 @@ await test("the toolchain checker accepts supported headings and rejects class f
     copyFileSync(
       path.join(root, "scripts/check-js-toolchain.mjs"),
       path.join(fixture, "scripts/check-js-toolchain.mjs"),
+    );
+    copyFileSync(
+      path.join(root, ".github/workflows/pr-quality-gate.yml"),
+      path.join(fixture, ".github/workflows/pr-quality-gate.yml"),
     );
     execFileSync(
       "git",
@@ -2876,6 +2895,10 @@ function checkerOverHead(overrides) {
       path.join(root, "scripts/check-js-toolchain.mjs"),
       path.join(fixture, "scripts/check-js-toolchain.mjs"),
     );
+    copyFileSync(
+      path.join(root, ".github/workflows/pr-quality-gate.yml"),
+      path.join(fixture, ".github/workflows/pr-quality-gate.yml"),
+    );
     for (const [relative, text] of Object.entries(overrides)) {
       writeFileSync(path.join(fixture, relative), text);
     }
@@ -3368,7 +3391,7 @@ function workflowItems(workflow) {
 const MISE_ACTION = /^(?!\s*#).*jdx\/mise-action/u;
 
 const RETIREMENT_RUN =
-  'run: python3 -I -B scripts/retire-ci-node-npm.py "$(command -v mise)"';
+  'run: env -u NODE_OPTIONS node scripts/retire-ci-node-npm.mjs "$(command -v mise)"';
 
 /**
  * Finds each managed Node setup (a step that uses jdx/mise-action, whatever its install_args) that the workflow does

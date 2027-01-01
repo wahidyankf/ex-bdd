@@ -1,11 +1,12 @@
 defmodule ExBdd.Integration.Gherkin.MarkdownHeadingsTest do
   use ExUnit.Case, async: true
+
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.Scenario
   @moduletag :integration
 
-  alias ExBdd.Gherkin.{Feature, Parser, Scenario}
-
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/behaviours/gherkin_parse.feature: .feature.md headings at any level, fences, and inline-code tags parse
+  # @scenario specs/behaviours/gherkin_parse.feature: .feature.md headings at any level, fences, inline-code tags parse
   test "headings at any level, fences, and inline-code tags parse" do
     markdown =
       Enum.join(

@@ -1,8 +1,8 @@
 defmodule ExBdd.Integration.SelectionTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.CorpusFixtures
+  @moduletag :integration
 
   # @scenario specs/behaviours/selection.feature: mix test --only selects ExBdd scenarios by tag
   test "mix test --only selects ExBdd scenarios by tag" do
@@ -30,10 +30,10 @@ defmodule ExBdd.Integration.SelectionTest do
 
       modules = ExBdd.compile_features!(features: [alpha, beta], steps: [steps], support: [])
 
-      everything = CorpusFixtures.run_only(modules, "ex_bdd")
+      everything = CorpusFixtures.run_only(modules, :ex_bdd)
       assert {everything.total - everything.excluded, everything.excluded} == {3, 0}
 
-      alpha_only = CorpusFixtures.run_only(modules, "feature_alpha_selection")
+      alpha_only = CorpusFixtures.run_only(modules, :feature_alpha_selection)
       assert {alpha_only.total - alpha_only.excluded, alpha_only.excluded} == {2, 1}
     after
       File.rm_rf(dir)

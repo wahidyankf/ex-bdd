@@ -53,7 +53,10 @@ defmodule ExBdd.ParameterTypes do
   Registers a custom parameter type. See the module documentation.
   """
   defmacro parameter_type(name, opts) do
-    name = name |> validate_name!(__CALLER__) |> to_string()
+    name =
+      name
+      |> validate_name!(__CALLER__)
+      |> to_string()
 
     unless Keyword.keyword?(opts) and Keyword.has_key?(opts, :regexp) do
       raise CompileError,
@@ -62,13 +65,14 @@ defmodule ExBdd.ParameterTypes do
         description: "parameter_type #{inspect(name)} requires a :regexp option"
     end
 
-    fun_name = :"__ex_bdd_parameter_type_#{name}__"
+    # A compile-time name: its atom is created inside unquote, at the quote that defines the function.
+    fun_name = "__ex_bdd_parameter_type_#{name}__"
 
     quote do
-      @ex_bdd_parameter_types {unquote(name), unquote(fun_name)}
+      @ex_bdd_parameter_types {unquote(name), unquote(String.to_atom(fun_name))}
 
       @doc false
-      def unquote(fun_name)() do
+      def unquote(String.to_atom(fun_name))() do
         %{
           name: unquote(name),
           regexp: unquote(opts[:regexp]),
@@ -81,7 +85,7 @@ defmodule ExBdd.ParameterTypes do
   defmacro __before_compile__(env) do
     types = Module.get_attribute(env.module, :ex_bdd_parameter_types, [])
 
-    names = for {name, _} <- types, do: name
+    names = for {name, _fun_name} <- types, do: name
     duplicates = Enum.uniq(names -- Enum.uniq(names))
 
     if duplicates != [] do

@@ -8,12 +8,12 @@
     "lint": "./hippo run --class ephemeral --resource-tier light --disk-path . -- oxlint -c .oxlintrc.json --deny-warnings --type-aware ."
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
     "@types/node": "24.19.2",
-    "husky": "^9.0.0",
+    "husky": "9.1.7",
     "js-yaml": "5.4.1",
-    "markdownlint-cli2": "^0.23.3",
+    "markdownlint-cli2": "0.23.3",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "oxlint-tsgolint": "7.0.2009",

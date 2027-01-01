@@ -9,10 +9,12 @@ trustPolicy: no-downgrade
 strictDepBuilds: true
 # `pnpm run` refuses to start on a stale node_modules.
 verifyDepsBeforeRun: error
-# Transitive dependencies with advisories are pinned to their first patched release, so `pnpm audit` passes at moderate.
+# Transitive dependencies with advisories are pinned to their first patched release, so `pnpm audit` passes at low.
+# The js-yaml override is scoped to the commitlint path, so the direct js-yaml 5.4.1 pin is never downgraded.
 overrides:
-  fast-uri: ">=3.1.9 <4"
-  katex: ">=0.18.2 <1"
-  markdown-it: ">=15.0.3 <16"
-  semver: ">=7.8.6 <8"
-  smol-toml: ">=1.9.0 <2"
+  cosmiconfig>js-yaml: "4.3.3"
+  fast-uri: "3.1.9"
+  katex: "0.19.1"
+  markdown-it: "15.0.3"
+  semver: "7.8.6"
+  smol-toml: "1.9.0"

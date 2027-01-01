@@ -1,7 +1,11 @@
 defmodule ExBdd.Gherkin.MarkdownUnitTest do
   use ExUnit.Case, async: true
 
-  alias ExBdd.Gherkin.{Markdown, ParseError, Rule, Scenario, Step}
+  alias ExBdd.Gherkin.Markdown
+  alias ExBdd.Gherkin.ParseError
+  alias ExBdd.Gherkin.Rule
+  alias ExBdd.Gherkin.Scenario
+  alias ExBdd.Gherkin.Step
 
   describe "where a feature starts" do
     test "a first line that is not a Feature heading becomes the feature name" do
@@ -30,16 +34,12 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
   end
 
   describe "tags" do
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/gherkin_parse.feature: .feature.md headings at any level, fences, and inline-code tags parse
+    # @scenario specs/behaviours/gherkin_parse.feature: .feature.md headings at any level, fences, inline-code tags parse
     test "a tag line before a scenario tags that scenario" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            ["# Feature: f", "`@wip` `@slow`", "## Scenario: s", "* Given a step"],
-            "\n"
-          )
-        )
+      source =
+        Enum.join(["# Feature: f", "`@wip` `@slow`", "## Scenario: s", "* Given a step"], "\n")
+
+      feature = Markdown.parse(source)
 
       assert [%Scenario{name: "s", tags: ["wip", "slow"]}] = feature.scenarios
     end
@@ -47,21 +47,21 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
 
   describe "rules" do
     test "each rule collects its own scenarios and closes when the next rule starts" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            [
-              "# Feature: f",
-              "## Rule: first",
-              "### Scenario: one",
-              "* Given a step",
-              "## Rule: second",
-              "### Scenario: two",
-              "* Given another step"
-            ],
-            "\n"
-          )
+      source =
+        Enum.join(
+          [
+            "# Feature: f",
+            "## Rule: first",
+            "### Scenario: one",
+            "* Given a step",
+            "## Rule: second",
+            "### Scenario: two",
+            "* Given another step"
+          ],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert [
                %Rule{name: "first", scenarios: [%Scenario{name: "one"}]},
@@ -72,32 +72,32 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
     end
 
     test "a tag line before a rule tags that rule" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            ["# Feature: f", "`@slow`", "## Rule: r", "### Scenario: s", "* Given a step"],
-            "\n"
-          )
+      source =
+        Enum.join(
+          ["# Feature: f", "`@slow`", "## Rule: r", "### Scenario: s", "* Given a step"],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert [%Rule{name: "r", tags: ["slow"]}] = feature.rules
     end
 
     test "a background inside a rule belongs to that rule, not the feature" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            [
-              "# Feature: f",
-              "## Rule: r",
-              "## Background: setup",
-              "* Given a precondition",
-              "### Scenario: s",
-              "* Given a step"
-            ],
-            "\n"
-          )
+      source =
+        Enum.join(
+          [
+            "# Feature: f",
+            "## Rule: r",
+            "## Background: setup",
+            "* Given a precondition",
+            "### Scenario: s",
+            "* Given a step"
+          ],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert feature.background == nil
 
@@ -108,20 +108,20 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
 
   describe "backgrounds" do
     test "a background keeps its steps in source order" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            [
-              "# Feature: f",
-              "## Background: setup",
-              "* Given a first step",
-              "* Given a second step",
-              "## Scenario: s",
-              "* Given a step"
-            ],
-            "\n"
-          )
+      source =
+        Enum.join(
+          [
+            "# Feature: f",
+            "## Background: setup",
+            "* Given a first step",
+            "* Given a second step",
+            "## Scenario: s",
+            "* Given a step"
+          ],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert %{name: "setup", steps: [%Step{text: "a first step"}, %Step{text: "a second step"}]} =
                feature.background
@@ -199,21 +199,21 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
     end
 
     test "a table under a background step attaches its rows to that step" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            [
-              "# Feature: f",
-              "## Background: setup",
-              "* Given a table",
-              "  | x | y |",
-              "  | 1 | 2 |",
-              "## Scenario: s",
-              "* Given a step"
-            ],
-            "\n"
-          )
+      source =
+        Enum.join(
+          [
+            "# Feature: f",
+            "## Background: setup",
+            "* Given a table",
+            "  | x | y |",
+            "  | 1 | 2 |",
+            "## Scenario: s",
+            "* Given a step"
+          ],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert [%Step{datatable: [["x", "y"], ["1", "2"]]}] = feature.background.steps
     end
@@ -221,13 +221,13 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
 
   describe "docstrings" do
     test "a fence with no info string carries no media type" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            ["# Feature: f", "## Scenario: s", "* Given a document", "```", "hello", "```"],
-            "\n"
-          )
+      source =
+        Enum.join(
+          ["# Feature: f", "## Scenario: s", "* Given a document", "```", "hello", "```"],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert [%{steps: [%Step{docstring: "hello", docstring_media_type: nil}]}] =
                feature.scenarios
@@ -255,13 +255,13 @@ defmodule ExBdd.Gherkin.MarkdownUnitTest do
     end
 
     test "a fence outside any step is prose and adds no docstring" do
-      feature =
-        Markdown.parse(
-          Enum.join(
-            ["# Feature: f", "```", "some code", "```", "## Scenario: s", "* Given a step"],
-            "\n"
-          )
+      source =
+        Enum.join(
+          ["# Feature: f", "```", "some code", "```", "## Scenario: s", "* Given a step"],
+          "\n"
         )
+
+      feature = Markdown.parse(source)
 
       assert [%{steps: [%Step{docstring: nil}]}] = feature.scenarios
     end

@@ -1,6 +1,5 @@
 defmodule ExBdd.StepErrorTest do
-  use ExUnit.Case
-
+  use ExUnit.Case, async: true
   alias ExBdd.Gherkin.Step
   alias ExBdd.StepError
 

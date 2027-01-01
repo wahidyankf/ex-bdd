@@ -51,6 +51,9 @@ defmodule ExBdd.TestCase do
   @enforce_keys [:pickle_id, :before_hooks, :pickle_test_steps, :after_hooks]
   defstruct @enforce_keys
 
+  @typedoc "A test step of either kind, in run order."
+  @type test_step :: HookStep.t() | PickleTestStep.t()
+
   @type t :: %__MODULE__{
           pickle_id: String.t() | nil,
           before_hooks: [HookStep.t()],
@@ -65,17 +68,24 @@ defmodule ExBdd.TestCase do
   @spec new(map(), StepRegistry.t(), [ExBdd.Hooks.hook()], [String.t()]) :: t()
   def new(scenario, step_registry, hooks, tags) do
     before_hooks = ExBdd.Hooks.filter_hooks(hooks, :before_scenario, tags)
-    after_hooks = hooks |> ExBdd.Hooks.filter_hooks(:after_scenario, tags) |> Enum.reverse()
 
-    {before_hooks, next} = hook_steps(before_hooks, 0)
-    {pickle_test_steps, next} = pickle_test_steps(scenario.pickle_steps, step_registry, next)
-    {after_hooks, _next} = hook_steps(after_hooks, next)
+    after_hooks =
+      hooks
+      |> ExBdd.Hooks.filter_hooks(:after_scenario, tags)
+      |> Enum.reverse()
+
+    {before_steps, first_index} = hook_steps(before_hooks, 0)
+
+    {pickle_test_steps, after_pickle_index} =
+      pickle_test_steps(scenario.pickle_steps, step_registry, first_index)
+
+    {after_steps, _end_index} = hook_steps(after_hooks, after_pickle_index)
 
     %__MODULE__{
       pickle_id: Map.get(scenario, :pickle_id),
-      before_hooks: before_hooks,
+      before_hooks: before_steps,
       pickle_test_steps: pickle_test_steps,
-      after_hooks: after_hooks
+      after_hooks: after_steps
     }
   end
 
@@ -95,7 +105,7 @@ defmodule ExBdd.TestCase do
 
   @doc false
   # Every test step in run order.
-  @spec test_steps(t()) :: [HookStep.t() | PickleTestStep.t()]
+  @spec test_steps(t()) :: [test_step()]
   def test_steps(%__MODULE__{} = test_case) do
     test_case.before_hooks ++ test_case.pickle_test_steps ++ test_case.after_hooks
   end

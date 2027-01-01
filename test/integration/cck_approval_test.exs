@@ -36,11 +36,12 @@ defmodule ExBdd.CckApprovalTest do
   / `:drop_step_definition_patterns` options below) are documented inline.
   """
 
-  use ExBdd.BehaviorCase
-  @moduletag :integration
+  use ExBdd.BehaviorCase, async: false
 
   alias ExBdd.CckApproval
   alias ExBdd.CckApproval.Definitions
+
+  @moduletag :integration
 
   # {sample, run options}. Options besides :steps/:hooks/:parameter_types:
   #   :retry - sets `config :ex_bdd, retry: N` for the run (the CCK runs
@@ -162,14 +163,25 @@ defmodule ExBdd.CckApprovalTest do
   end
 
   defp approve(sample, opts) do
-    path =
-      Path.join(
-        System.tmp_dir!(),
-        "cck_approval_#{System.unique_integer([:positive])}.ndjson"
-      )
-
+    path = ndjson_path()
     on_exit(fn -> File.rm(path) end)
 
+    run_sample(sample, opts, path)
+
+    actual = decode(File.read!(path))
+
+    CckApproval.assert_equivalent(
+      actual,
+      reference(sample),
+      Keyword.take(opts, [:drop, :drop_feature_description, :drop_step_definition_patterns])
+    )
+  end
+
+  defp ndjson_path do
+    Path.join(System.tmp_dir!(), "cck_approval_#{System.unique_integer([:positive])}.ndjson")
+  end
+
+  defp run_sample(sample, opts, path) do
     file_names = Keyword.get(opts, :files, ["#{sample}.feature"])
     sources = Enum.map(file_names, &fixture(sample, &1))
 
@@ -197,14 +209,6 @@ defmodule ExBdd.CckApprovalTest do
       nil -> run.()
       message -> assert_raise(RuntimeError, message, run)
     end
-
-    actual = decode(File.read!(path))
-
-    CckApproval.assert_equivalent(
-      actual,
-      reference(sample),
-      Keyword.take(opts, [:drop, :drop_feature_description, :drop_step_definition_patterns])
-    )
   end
 
   defp decode(ndjson) do

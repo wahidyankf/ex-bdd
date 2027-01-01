@@ -6,7 +6,7 @@ defmodule ExBdd.ParseErrorsBehaviorTest do
   line.
   """
 
-  use ExBdd.BehaviorCase
+  use ExBdd.BehaviorCase, async: false
 
   test "a line the parser cannot read is reported by file, line and column, with what was expected" do
     error =

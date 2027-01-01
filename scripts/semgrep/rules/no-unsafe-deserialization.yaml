@@ -1,0 +1,6 @@
+rules:
+  - id: no-unsafe-deserialization
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "node-serialize unserialize runs code carried in its input; parse the data with JSON.parse instead."
+    pattern: $SERIAL.unserialize(...)

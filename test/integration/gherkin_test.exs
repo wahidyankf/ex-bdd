@@ -1,8 +1,13 @@
 defmodule ExBdd.Gherkin.ParserTest do
   use ExUnit.Case, async: true
-  @moduletag :integration
 
-  alias ExBdd.Gherkin.{Background, Feature, Parser, Scenario, ScenarioOutline, Step}
+  alias ExBdd.Gherkin.Background
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.Parser
+  alias ExBdd.Gherkin.Scenario
+  alias ExBdd.Gherkin.ScenarioOutline
+  alias ExBdd.Gherkin.Step
+  @moduletag :integration
 
   describe "parse/1" do
     test "parses a minimal feature file with one scenario and background" do
@@ -84,8 +89,7 @@ defmodule ExBdd.Gherkin.ParserTest do
       assert Parser.parse(gherkin) == expected
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/gherkin_parse.feature: parse reads the feature name, tags, and scenarios of a feature text
+    # @scenario specs/behaviours/gherkin_parse.feature: parse reads a feature's name, tags, and scenarios
     test "parses a feature file with multiple scenarios" do
       gherkin = """
       Feature: Multiple scenarios
@@ -328,7 +332,7 @@ defmodule ExBdd.Gherkin.ParserTest do
 
       result = Parser.parse(gherkin)
       [outline] = result.scenarios
-      [step | _] = outline.steps
+      [step | _rest] = outline.steps
 
       assert step.docstring == "Hello <name>!"
     end
@@ -351,7 +355,7 @@ defmodule ExBdd.Gherkin.ParserTest do
 
       result = Parser.parse(gherkin)
       [outline] = result.scenarios
-      [step | _] = outline.steps
+      [step | _rest] = outline.steps
 
       assert step.datatable == [["name", "<name>"], ["age", "<age>"]]
     end
@@ -526,10 +530,16 @@ defmodule ExBdd.Gherkin.ParserTest do
 
       # Every live feature file must have an entry, so a new file can't
       # silently skip this check.
-      assert (Path.wildcard("specs/behaviours/**/*.feature") ++
-                Path.wildcard("test/fixtures/markdown/*.feature.md"))
-             |> Enum.sort() ==
-               expected_counts |> Map.keys() |> Enum.sort()
+      live_files =
+        Path.wildcard("specs/behaviours/**/*.feature") ++
+          Path.wildcard("test/fixtures/markdown/*.feature.md")
+
+      expected_files =
+        expected_counts
+        |> Map.keys()
+        |> Enum.sort()
+
+      assert Enum.sort(live_files) == expected_files
 
       for {file, expected_count} <- expected_counts do
         content = File.read!(file)
@@ -537,7 +547,9 @@ defmodule ExBdd.Gherkin.ParserTest do
 
         count =
           length(result.scenarios) +
-            (result.rules |> Enum.map(&length(&1.scenarios)) |> Enum.sum())
+            (result.rules
+             |> Enum.map(&length(&1.scenarios))
+             |> Enum.sum())
 
         assert count == expected_count,
                "#{file}: expected #{expected_count} scenarios (incl. rules), got #{count}"
@@ -870,10 +882,15 @@ defmodule ExBdd.Gherkin.ParserTest do
       * When another step
       """
 
-      from_gherkin = gherkin |> Parser.parse("parity.feature") |> source_lines()
+      from_gherkin =
+        gherkin
+        |> Parser.parse("parity.feature")
+        |> source_lines()
 
       from_markdown =
-        markdown |> Parser.parse("parity.feature.md") |> source_lines()
+        markdown
+        |> Parser.parse("parity.feature.md")
+        |> source_lines()
 
       # The feature line itself is format-specific: in Markdown with Gherkin
       # a blank first line is the (unnamed) feature line, as in the reference.

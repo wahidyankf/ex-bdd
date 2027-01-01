@@ -1,6 +1,5 @@
 defmodule ExBdd.RuntimeErrorTest do
-  use ExUnit.Case
-
+  use ExUnit.Case, async: true
   alias ExBdd.Gherkin.Step
   alias ExBdd.Runtime
 
@@ -90,7 +89,7 @@ defmodule ExBdd.RuntimeErrorTest do
       assert error.message =~ "[failed] When I fail with an error"
 
       # The first frame is the failing step's line in the feature file (line 10, 0-based, plus one).
-      assert [{ExBdd.Scenario, :scenario, 1, location} | _] = stacktrace
+      assert [{ExBdd.Scenario, :scenario, 1, location} | _rest] = stacktrace
       assert location[:file] == ~c"test/features/error.feature"
       assert location[:line] == 11
     end

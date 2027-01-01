@@ -32,8 +32,10 @@ defmodule Mix.Tasks.ExBdd.InstallTest do
     IO.puts("test setup")
     """
 
-    test_project(files: %{"test/test_helper.exs" => helper})
-    |> MixProject.update(:project, [:test_ignore_filters], fn _ ->
+    project = test_project(files: %{"test/test_helper.exs" => helper})
+
+    project
+    |> MixProject.update(:project, [:test_ignore_filters], fn _current_value ->
       {:ok, {:code, quote(do: [~r/custom_support/])}}
     end)
     |> apply_igniter!()
@@ -61,7 +63,10 @@ defmodule Mix.Tasks.ExBdd.InstallTest do
   end
 
   test "adds startup calls after existing code when ExUnit.start is absent" do
-    test_project(files: %{"test/test_helper.exs" => "Application.ensure_all_started(:logger)"})
+    project =
+      test_project(files: %{"test/test_helper.exs" => "Application.ensure_all_started(:logger)"})
+
+    project
     |> Igniter.compose_task("ex_bdd.install")
     |> assert_content_equals("test/test_helper.exs", """
     Application.ensure_all_started(:logger)

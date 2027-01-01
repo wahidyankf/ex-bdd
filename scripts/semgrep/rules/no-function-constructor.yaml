@@ -1,0 +1,8 @@
+rules:
+  - id: no-function-constructor
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "The Function constructor compiles a string as code; pass data to a function instead."
+    pattern-either:
+      - pattern: new Function(...)
+      - pattern: Function(...)

@@ -10,6 +10,7 @@ defmodule ExBdd.MarkdownFixture do
   @path "test/fixtures/markdown/markdown.feature.md"
 
   @doc "The repository-relative path of the fixture."
+  @spec path() :: term()
   def path, do: @path
 
   defmodule Steps do
@@ -42,5 +43,6 @@ defmodule ExBdd.MarkdownFixture do
   end
 
   @doc "Returns the fixture text."
+  @spec source() :: term()
   def source, do: File.read!(path())
 end

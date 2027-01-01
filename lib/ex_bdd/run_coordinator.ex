@@ -41,7 +41,9 @@ defmodule ExBdd.RunCoordinator do
 
   use GenServer
 
+  alias ExBdd.Messages.NdjsonFile
   alias ExBdd.Messages.Recorder
+  alias ExBdd.RunCoordinator.HookRuns
 
   @doc """
   Starts the coordinator for a new run, or resets it if already running.
@@ -75,7 +77,7 @@ defmodule ExBdd.RunCoordinator do
   # CCK semantics: when a before_all hook fails, the *remaining* before_all
   # hooks still run (to set up as much as possible for cleanup), but the run
   # is failed — every scenario receives the first error.
-  @spec before_all_context([ExBdd.Hooks.hook()]) :: {:ok, map()} | {:error, term()}
+  @spec before_all_context([HookRuns.hook()]) :: {:ok, map()} | {:error, term()}
   def before_all_context(hooks) do
     case for {:before_all, _tag, name, ref} <- hooks, do: {name, ref} do
       [] ->
@@ -86,7 +88,7 @@ defmodule ExBdd.RunCoordinator do
 
         case GenServer.call(__MODULE__, :claim_before_all, :infinity) do
           :run ->
-            result = execute_before_all(before_all_hooks)
+            result = HookRuns.execute_before_all(before_all_hooks)
             GenServer.call(__MODULE__, {:finish_before_all, result}, :infinity)
             result
 
@@ -98,7 +100,7 @@ defmodule ExBdd.RunCoordinator do
 
   @doc false
   # Stores the run's after_all hooks for the after_suite callback to claim.
-  @spec register_after_all([ExBdd.Hooks.hook()]) :: :ok
+  @spec register_after_all([HookRuns.hook()]) :: :ok
   def register_after_all(hooks) do
     after_all_hooks = for {:after_all, _tag, name, ref} <- hooks, do: {name, ref}
 
@@ -183,84 +185,10 @@ defmodule ExBdd.RunCoordinator do
       {after_all_hooks, before_all_context} ->
         context = Map.put(before_all_context, :suite_result, suite_result)
 
-        results =
-          for hook <- Enum.reverse(after_all_hooks),
-              do: bracket_run_hook(hook, context, &run_after_all_hook/2)
-
-        case Enum.find(results, &match?({:error, _}, &1)) do
-          nil ->
-            :ok
-
-          {:error, %{kind: kind, reason: reason, stacktrace: stacktrace}} ->
-            :erlang.raise(kind, reason, stacktrace)
-        end
+        after_all_hooks
+        |> HookRuns.run_after_all_hooks(context)
+        |> HookRuns.replay_first_error()
     end
-  end
-
-  # An after_all hook's context is not handed on, so it passes with the
-  # context it was given. Its error is the raise to replay once every
-  # after_all hook has run.
-  defp run_after_all_hook({name, {module, func_name}}, context) do
-    case apply(module, func_name, [context]) do
-      {:error, reason} ->
-        {:error, %{kind: :error, reason: after_all_error(name, reason), stacktrace: []}}
-
-      _other ->
-        {:ok, context}
-    end
-  catch
-    kind, reason ->
-      {:error, %{kind: kind, reason: reason, stacktrace: __STACKTRACE__}}
-  end
-
-  # The result of running one run-level hook: it passed with the context it
-  # hands on, or failed with an error whose shape the hook kind defines.
-  @typep run_hook_result :: {:ok, map()} | {:error, term()}
-
-  # Runs one run-level hook via `run_hook.(hook, context)`, bracketed with
-  # testRunHookStarted/Finished envelopes through the coordinator.
-  #
-  # The hook's own context carries its testRunHookStarted id as the message
-  # ref, so attachments it records (ExBdd.attach/4) land on the hook in
-  # the message stream. The ref is stripped from the context the hook hands
-  # on, so it never leaks into the next hook or a scenario.
-  @spec bracket_run_hook(
-          {term(), {module(), atom()}},
-          map(),
-          ({term(), {module(), atom()}}, map() -> run_hook_result())
-        ) :: run_hook_result()
-  defp bracket_run_hook({_name, ref} = hook, context, run_hook) do
-    started_id = run_hook_started_call(ref)
-    started_at = System.monotonic_time(:nanosecond)
-    hook_context = if started_id, do: put_run_hook_ref(context, started_id), else: context
-
-    {status, result} =
-      case run_hook.(hook, hook_context) do
-        {:ok, context} -> {:passed, {:ok, Map.delete(context, :ex_bdd_message_ref)}}
-        {:error, _error} = error -> {:failed, error}
-      end
-
-    run_hook_finished_call(started_id, status, System.monotonic_time(:nanosecond) - started_at)
-    result
-  end
-
-  defp put_run_hook_ref(context, started_id),
-    do: Map.put(context, :ex_bdd_message_ref, %{test_run_hook_started_id: started_id})
-
-  # Run-level hooks run in a caller's process (never inside the coordinator),
-  # so their testRunHook events go through GenServer calls.
-  defp run_hook_started_call(ref), do: record_message({:run_hook_started, ref})
-
-  defp run_hook_finished_call(nil, _status, _duration), do: :ok
-
-  defp run_hook_finished_call(started_id, status, duration) do
-    record_message({:run_hook_finished, started_id, status, duration})
-    :ok
-  end
-
-  defp after_all_error(name, reason) do
-    label = if name, do: ~s( "#{name}"), else: ""
-    %RuntimeError{message: "AfterAll hook#{label} failed: #{inspect(reason)}"}
   end
 
   defp take_after_all do
@@ -279,12 +207,12 @@ defmodule ExBdd.RunCoordinator do
     end
   end
 
-  @impl true
+  @impl GenServer
   def init(run_id) do
     {:ok, initial_state(run_id)}
   end
 
-  @impl true
+  @impl GenServer
   def handle_call({:reset, run_id}, _from, _state) do
     {:reply, run_id, initial_state(run_id)}
   end
@@ -348,7 +276,7 @@ defmodule ExBdd.RunCoordinator do
   def handle_call({:flush_messages, suite_result}, _from, state) do
     if Recorder.enabled?(state.recorder) do
       {:ok, state} = record(state, {:finish_run, Map.get(suite_result, :failures, 0) == 0})
-      write_messages(state.messages_path, state.recorder)
+      NdjsonFile.write!(state.messages_path, state.recorder)
     end
 
     {:reply, :ok, %{state | recorder: Recorder.disabled(), messages_path: nil}}
@@ -368,12 +296,12 @@ defmodule ExBdd.RunCoordinator do
     {:reply, {state.after_all, before_all_context}, %{state | after_all: []}}
   end
 
-  @impl true
+  @impl GenServer
   def handle_info(
         {:DOWN, monitor, :process, _pid, reason},
         %{before_all: {:running, %{monitor: monitor} = running}} = state
       ) do
-    error = before_all_error(nil, "process exited: #{Exception.format_exit(reason)}")
+    error = HookRuns.before_all_error(nil, "process exited: #{Exception.format_exit(reason)}")
     {:noreply, complete_before_all(state, running, {:error, error})}
   end
 
@@ -384,49 +312,9 @@ defmodule ExBdd.RunCoordinator do
     %{state | before_all: result}
   end
 
-  # Runs every before_all hook in definition order — even after one fails —
-  # accumulating the merged context. The first error wins. Runs in the
-  # claiming caller's process; each hook is bracketed with
-  # testRunHookStarted/Finished envelopes through the coordinator.
-  defp execute_before_all(hooks) do
-    {context, first_error} =
-      Enum.reduce(hooks, {%{}, nil}, fn hook, {context, first_error} ->
-        case bracket_run_hook(hook, context, &run_before_all_hook/2) do
-          {:ok, context} -> {context, first_error}
-          {:error, error} -> {context, first_error || error}
-        end
-      end)
-
-    if first_error, do: {:error, first_error}, else: {:ok, context}
-  end
-
-  defp run_before_all_hook({name, {module, func_name}}, context) do
-    case apply(module, func_name, [context]) do
-      :ok -> {:ok, context}
-      {:ok, %{} = new_context} -> {:ok, new_context}
-      %{} = new_context -> {:ok, Map.merge(context, new_context)}
-      keyword when is_list(keyword) -> {:ok, Map.merge(context, Map.new(keyword))}
-      {:error, reason} -> {:error, before_all_error(name, "failed: #{inspect(reason)}")}
-      other -> {:error, before_all_error(name, "returned invalid value: #{inspect(other)}")}
-    end
-  catch
-    kind, reason ->
-      {:error, before_all_error(name, Exception.format_banner(kind, reason))}
-  end
-
-  defp before_all_error(name, detail) do
-    label = if name, do: ~s( "#{name}"), else: ""
-    "BeforeAll hook#{label} #{detail}"
-  end
-
   defp record(state, event) do
     {reply, recorder} = Recorder.record(state.recorder, event, System.system_time(:nanosecond))
     {reply, %{state | recorder: recorder}}
-  end
-
-  defp write_messages(path, recorder) do
-    File.mkdir_p!(Path.dirname(path))
-    File.write!(path, Recorder.to_ndjson(recorder))
   end
 
   defp initial_state(run_id) do

@@ -5,8 +5,7 @@ defmodule ExBdd.RunnerLifecycleTest do
   background execution and attribution, and after-hook context.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule Steps do
@@ -14,7 +13,7 @@ defmodule ExBdd.RunnerLifecycleTest do
 
     step "a background step noting {string}", %{args: [note]} = context do
       Collector.record({:background, note})
-      %{background_note: note, ledger: Map.get(context, :ledger, []) ++ [note]}
+      %{background_note: note, ledger: [note | Map.get(context, :ledger, [])]}
     end
 
     step "a failing background step", _context do

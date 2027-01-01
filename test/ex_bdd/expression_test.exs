@@ -1,6 +1,5 @@
 defmodule ExBdd.ExpressionTest do
-  use ExUnit.Case
-
+  use ExUnit.Case, async: true
   alias ExBdd.Expression
 
   describe "compile/1" do
@@ -14,14 +13,22 @@ defmodule ExBdd.ExpressionTest do
     test "compiles pattern with int parameter" do
       compiled = Expression.compile("I have {int} items")
 
-      assert [{:literal, "I have "}, {:parameter, "int", _, :required}, {:literal, " items"}] =
+      assert [
+               {:literal, "I have "},
+               {:parameter, "int", _pattern, :required},
+               {:literal, " items"}
+             ] =
                compiled
     end
 
     test "compiles pattern with string parameter" do
       compiled = Expression.compile("I click {string} button")
 
-      assert [{:literal, "I click "}, {:parameter, "string", _, :required}, {:literal, " button"}] =
+      assert [
+               {:literal, "I click "},
+               {:parameter, "string", _pattern, :required},
+               {:literal, " button"}
+             ] =
                compiled
     end
 
@@ -30,9 +37,9 @@ defmodule ExBdd.ExpressionTest do
 
       assert [
                {:literal, "I add "},
-               {:parameter, "int", _, :required},
+               {:parameter, "int", _int_pattern, :required},
                {:literal, " items to "},
-               {:parameter, "word", _, :required},
+               {:parameter, "word", _word_pattern, :required},
                {:literal, " list"}
              ] = compiled
     end
@@ -40,7 +47,11 @@ defmodule ExBdd.ExpressionTest do
     test "compiles pattern with optional parameter" do
       compiled = Expression.compile("I have {int?} items")
 
-      assert [{:literal, "I have "}, {:parameter, "int", _, :optional}, {:literal, " items"}] =
+      assert [
+               {:literal, "I have "},
+               {:parameter, "int", _pattern, :optional},
+               {:literal, " items"}
+             ] =
                compiled
     end
 

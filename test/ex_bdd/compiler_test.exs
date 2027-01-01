@@ -8,14 +8,15 @@ defmodule ExBdd.CompilerTest do
 
   import ExUnit.CaptureIO
 
-  alias ExBdd.Gherkin.{Feature, Scenario}
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.Scenario
 
   describe "warn_on_empty_feature/1" do
     test "warns when the feature has zero scenarios" do
       feature = %Feature{name: "empty", scenarios: [], tags: []}
-      feature = Map.put(feature, :file, "test/features/empty.feature")
+      feature_2 = Map.put(feature, :file, "test/features/empty.feature")
 
-      stderr = capture_io(:stderr, fn -> ExBdd.Compiler.warn_on_empty_feature(feature) end)
+      stderr = capture_io(:stderr, fn -> ExBdd.Compiler.warn_on_empty_feature(feature_2) end)
 
       assert stderr =~ "test/features/empty.feature"
       assert stderr =~ "zero scenarios"
@@ -28,9 +29,9 @@ defmodule ExBdd.CompilerTest do
         tags: []
       }
 
-      feature = Map.put(feature, :file, "test/features/non_empty.feature")
+      feature_2 = Map.put(feature, :file, "test/features/non_empty.feature")
 
-      stderr = capture_io(:stderr, fn -> ExBdd.Compiler.warn_on_empty_feature(feature) end)
+      stderr = capture_io(:stderr, fn -> ExBdd.Compiler.warn_on_empty_feature(feature_2) end)
 
       assert stderr == ""
     end
@@ -54,7 +55,7 @@ defmodule ExBdd.CompilerTest do
         tags: []
       }
 
-      feature =
+      feature_2 =
         Map.put(
           feature,
           :file,
@@ -63,7 +64,7 @@ defmodule ExBdd.CompilerTest do
 
       registry = ExBdd.StepRegistry.new([], [])
 
-      module = ExBdd.Compiler.compile_feature!(feature, registry, [], case_template: MarkerCase)
+      module = ExBdd.Compiler.compile_feature!(feature_2, registry, [], case_template: MarkerCase)
 
       assert function_exported?(module, :__ex_bdd_case_template__, 0)
       assert module.__ex_bdd_case_template__() == :marker_case
@@ -81,7 +82,7 @@ defmodule ExBdd.CompilerTest do
         tags: []
       }
 
-      feature =
+      feature_2 =
         Map.put(
           feature,
           :file,
@@ -90,7 +91,7 @@ defmodule ExBdd.CompilerTest do
 
       registry = ExBdd.StepRegistry.new([], [])
 
-      module = ExBdd.Compiler.compile_feature!(feature, registry, [])
+      module = ExBdd.Compiler.compile_feature!(feature_2, registry, [])
 
       assert is_atom(module)
       assert function_exported?(module, :__step_registry__, 0)
@@ -102,12 +103,12 @@ defmodule ExBdd.CompilerTest do
 
     test "rejects a non-module case template" do
       feature = %Feature{name: "invalid case", scenarios: [], tags: []}
-      feature = Map.put(feature, :file, "invalid_case.feature")
+      feature_2 = Map.put(feature, :file, "invalid_case.feature")
 
       registry = ExBdd.StepRegistry.new([], [])
 
       assert_raise ArgumentError, ~r/:case_template must be a module/, fn ->
-        ExBdd.Compiler.compile_feature!(feature, registry, [], case_template: "ExUnit.Case")
+        ExBdd.Compiler.compile_feature!(feature_2, registry, [], case_template: "ExUnit.Case")
       end
     end
   end
@@ -120,7 +121,7 @@ defmodule ExBdd.CompilerTest do
         tags: []
       }
 
-      feature =
+      feature_2 =
         Map.put(
           feature,
           :file,
@@ -128,7 +129,7 @@ defmodule ExBdd.CompilerTest do
         )
 
       discovery = %ExBdd.Discovery.DiscoveryResult{
-        features: [feature],
+        features: [feature_2],
         step_registry: ExBdd.StepRegistry.new([], []),
         hook_modules: []
       }

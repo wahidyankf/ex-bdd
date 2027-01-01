@@ -14,8 +14,8 @@ defmodule ExBdd.DiscoveryConfigTest do
 
       assert [feature] = result.features
       assert feature.name == "Strict verification"
-      assert Module.concat(["ExBdd", "VerificationFixtureSteps"]) in result.step_modules
-      assert Module.concat(["ExBdd", "ConfigurationFixture", "Hooks"]) in result.hook_modules
+      assert Module.safe_concat(["ExBdd", "VerificationFixtureSteps"]) in result.step_modules
+      assert Module.safe_concat(["ExBdd", "ConfigurationFixture", "Hooks"]) in result.hook_modules
     after
       Enum.each(@keys, &Application.delete_env(:ex_bdd, &1))
     end

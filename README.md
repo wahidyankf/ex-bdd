@@ -147,47 +147,63 @@ consumer-project test in `test/e2e/`, run on `main` through `test-e2e`. `QUALITY
 
 ## Gates
 
-`repo-config.yml` declares every gate. `./rhino gate list` prints where each one runs, and
+`repo-config.yml` declares every gate. The [gate inventory](docs/reference/gate-inventory.md) gives each entry's
+surfaces, scope, command, and test location, and the live checks. `./rhino gate list` prints where each one runs, and
 `./rhino gate run --surface <surface>` runs one surface. The surface codes below are `pc` pre-commit, `cm` commit-msg,
-`pp` pre-push, `pr` pull-request, and `main`. The `js-lint` command is
-`pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware .`. The `js-toolchain-tests` command is
-`node --test scripts/check-js-toolchain.test.mjs`.
+`pp` pre-push, `pr` pull-request, and `main`.
 
-| Gate id                 | Surface  | Command                                        | What it checks              |
-| ----------------------- | -------- | ---------------------------------------------- | --------------------------- |
-| `format-staged`         | pc, pr   | `bash scripts/format-staged.sh <staged.paths>` | Formats changed files       |
-| `tracked-paths`         | pc, pr   | `bash scripts/check-tracked-paths.sh`          | Forbidden paths in index    |
-| `commit-message`        | cm, pr   | `bash scripts/check-commit-message.sh`         | Commit message format       |
-| `public-safety`         | pr, main | `bash scripts/public-safety/check.sh`          | Leak screen of the tree     |
-| `public-safety-message` | pr       | `bash scripts/public-safety/check.sh`          | Leak screen of message      |
-| `public-safety-range`   | pp, pr   | `bash scripts/public-safety/check.sh`          | Leak screen of commit range |
-| `format-check`          | pr, main | `pnpm exec oxfmt --check .`                    | oxfmt formatting            |
-| `js-lint`               | pr, main | See command above                              | Typed lint                  |
-| `js-typecheck`          | pr, main | `pnpm exec tsc -p tsconfig.json`               | Type checks                 |
-| `js-toolchain-tests`    | pr, main | See command above                              | Toolchain tests             |
-| `ci-node-npm-tests`     | pr, main | `python3 -I -B scripts/test-ci-node-npm.py`    | npm retirement tests        |
-| `format-staged-tests`   | pr, main | `bash scripts/format-staged.test.sh`           | Staged formatter tests      |
-| `js-audit`              | pr, main | `pnpm audit --audit-level=low`                 | Dependency audit            |
-| `js-toolchain`          | pr, main | `node scripts/check-js-toolchain.mjs`          | Toolchain policy            |
-| `markdown-line-length`  | pr, main | `bash scripts/check-markdown-line-length.sh`   | Markdown lines at most 120  |
-| `mix-format`            | pr, main | `mix format --check-formatted`                 | Elixir formatting           |
-| `mix-credo`             | pr, main | `mix credo --strict`                           | Credo strict lint           |
-| `mix-compile`           | pr, main | `mix compile --warnings-as-errors`             | Compile, warnings fatal     |
-| `mix-test`              | pr, main | `mix test --cover --exclude integration`       | Unit suite, 99% floor       |
-| `mix-test-integration`  | pr, main | `mix test:integration`                         | Integration suite           |
-| `behaviour-coverage`    | pr, main | `./rhino behaviour coverage validate`          | Behaviour coverage check    |
-| `test-e2e`              | main     | `mix test:e2e`                                 | Consumer-project test       |
-| `repo-config`           | pr, main | `./rhino repo-config validate`                 | repo-config.yml schema      |
-| `gate-registry`         | pr, main | `./rhino gate validate`                        | Gate registry validity      |
-| `gate-wiring`           | pr       | `./rhino gate wiring validate`                 | Hook and workflow wiring    |
-| `word-budget`           | pr, main | `./rhino governance word-budget validate`      | Word budget per file        |
-| `internal-links`        | pr, main | `./rhino md internal-link validate`            | Internal Markdown links     |
-| `mermaid`               | pr, main | `./rhino md mermaid validate`                  | Mermaid diagram blocks      |
-| `md-naming`             | pr, main | `./rhino md naming validate`                   | Markdown file names         |
-| `directory-map`         | pr, main | `./rhino governance directory-map validate`    | Directory indexes           |
-| `hex-package`           | pr, main | `bash scripts/check-package.sh`                | Hex package builds          |
-| `public-safety-tests`   | pr, main | `bash scripts/public-safety/tests/run.sh`      | Leak scanner regression     |
-| `tracked-paths-tests`   | pr       | `bash scripts/check-tracked-paths.test.sh`     | Forbidden-path guard tests  |
+| Gate id                 | Surface  | What it checks                                                                  |
+| ----------------------- | -------- | ------------------------------------------------------------------------------- |
+| `format-staged`         | pc, pr   | staged files locally (applied to the index)                                     |
+| `tracked-paths`         | pc, pr   | every tracked path in the Git index                                             |
+| `commit-message`        | cm, pr   | the commit message from the hook file, or each commit in the pull-request range |
+| `public-safety`         | pr, main | the tracked tree                                                                |
+| `public-safety-message` | pr       | the commit message                                                              |
+| `public-safety-range`   | pp, pr   | the commits pushed, or the pull-request range                                   |
+| `format-check`          | pr, main | every file oxfmt reads in the tree                                              |
+| `js-lint`               | pr, main | the whole tree, with type-aware oxlint rules                                    |
+| `js-typecheck`          | pr, main | the TypeScript project in tsconfig.json                                         |
+| `js-toolchain-tests`    | pr, main | the toolchain checker's own tests                                               |
+| `ci-node-npm-tests`     | pr, main | the npm retirement script's own tests                                           |
+| `format-staged-tests`   | pr, main | the staged formatter's regression cases                                         |
+| `js-audit`              | pr, main | locked Node dependencies, against npm advisories                                |
+| `js-toolchain`          | pr, main | tracked workflow, hook, and toolchain files                                     |
+| `markdown-line-length`  | pr, main | every Markdown line in the tree, at most 120 columns                            |
+| `mix-format`            | pr, main | Elixir sources the formatter reads                                              |
+| `mix-credo`             | pr, main | Elixir sources, strict Credo                                                    |
+| `mix-compile`           | pr, main | the Elixir project, warnings fatal                                              |
+| `mix-docs`              | pr, main | the public docs, warnings fatal, in the dev environment                         |
+| `mix-test`              | pr, main | unit tests: every test not tagged integration or e2e, at the 99% floor          |
+| `mix-test-integration`  | pr, main | tests tagged integration                                                        |
+| `behaviour-coverage`    | pr, main | the specs/behaviours corpus and its bindings                                    |
+| `test-e2e`              | main     | the consumer-project suite                                                      |
+| `repo-config`           | pr, main | repo-config.yml against its schema                                              |
+| `gate-registry`         | pr, main | the registry's surface membership                                               |
+| `gate-wiring`           | pr       | hook and workflow files against the registry                                    |
+| `word-budget`           | pr, main | governed root instruction files                                                 |
+| `internal-links`        | pr, main | local Markdown links                                                            |
+| `mermaid`               | pr, main | Mermaid diagram blocks                                                          |
+| `md-naming`             | pr, main | Markdown file names                                                             |
+| `directory-map`         | pr, main | the docs/ tree and its README indexes                                           |
+| `hex-package`           | pr, main | the built Hex tarball, its declared files, and its docs/ links                  |
+| `public-safety-tests`   | pr, main | the public-safety scanner's regression cases                                    |
+| `tracked-paths-tests`   | pr       | the tracked-path guard's regression cases                                       |
+| `dialyzer`              | pr, main | the shipped Elixir code, through Dialyzer in the dev environment                |
+| `hex-audit`             | pr, main | locked Hex dependencies, against Hex advisories                                 |
+| `deps-audit`            | pr, main | locked Hex dependencies, against the Elixir advisory database                   |
+| `deps-unused`           | pr, main | mix.lock entries that no dependency uses                                        |
+| `check-package-tests`   | pr, main | the Hex package check's lock-drift and outside-link regressions                 |
+| `release-tests`         | pr, main | the release script, in temporary Git repositories                               |
+| `shellcheck`            | pr, main | every tracked shell file, with every ShellCheck check enabled                   |
+| `shfmt`                 | pr, main | every tracked shell file, against shfmt's formatting                            |
+| `shell-lint-tests`      | pr, main | the shell lint's own tests                                                      |
+| `wrapper-tests`         | pr, main | the pinned HIPPO and RHINO wrappers, with fake stat and digest tools            |
+| `semgrep`               | pr, main | the whole tree, against the local Semgrep rules                                 |
+| `semgrep-tests`         | pr, main | the local Semgrep rules, against their fixtures                                 |
+| `pip-audit`             | pr, main | the locked Python tooling, against advisories                                   |
+| `md-frontmatter`        | pr, main | front matter, when a file has it; forbids updated and created                   |
+| `md-heading-hierarchy`  | pr, main | heading structure of every Markdown file                                        |
+| `readme-index`          | pr, main | direct children of docs/, scripts/, and specs/                                  |
 
 - Scope: every entry runs at global scope, because the repository is one Elixir project.
 - Test levels: `mix-test` runs every test not tagged `integration` or `e2e` and fails below the 99% unit floor.

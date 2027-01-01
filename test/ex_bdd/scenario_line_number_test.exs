@@ -1,6 +1,5 @@
 defmodule ExBdd.ScenarioLineNumberTest do
-  use ExUnit.Case
-
+  use ExUnit.Case, async: true
   alias ExBdd.Gherkin.Parser
   alias ExBdd.StepError
 

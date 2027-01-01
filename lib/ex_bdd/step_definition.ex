@@ -46,19 +46,19 @@ defmodule ExBdd.StepDefinition do
     # Generate collision-free function name using sequential counter
     count = Module.get_attribute(__CALLER__.module, :ex_bdd_step_count) || 0
     Module.put_attribute(__CALLER__.module, :ex_bdd_step_count, count + 1)
-    fun_name = :"step_#{count}"
+    fun_name = "step_" <> Integer.to_string(count)
 
     quote do
       # Store metadata about this step
       @ex_bdd_steps {unquote(pattern),
                      %{
-                       function: unquote(fun_name),
+                       function: unquote(String.to_atom(fun_name)),
                        line: unquote(__CALLER__.line),
                        file: unquote(__CALLER__.file)
                      }}
 
       # Define the actual step function
-      def unquote(fun_name)(unquote(context_var)) do
+      def unquote(String.to_atom(fun_name))(unquote(context_var)) do
         unquote(block)
       end
     end
@@ -66,7 +66,8 @@ defmodule ExBdd.StepDefinition do
 
   defmacro __before_compile__(env) do
     steps =
-      Module.get_attribute(env.module, :ex_bdd_steps, [])
+      env.module
+      |> Module.get_attribute(:ex_bdd_steps, [])
       |> Enum.reverse()
 
     # Note: step matching and dispatch happen in ExBdd.Runtime via the

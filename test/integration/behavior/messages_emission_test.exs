@@ -7,7 +7,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
   retried, and crashed scenarios.
   """
 
-  use ExBdd.BehaviorCase
+  use ExBdd.BehaviorCase, async: false
   @moduletag :integration
 
   defmodule Steps do
@@ -198,7 +198,11 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
   end
 
   defp envelope_types(messages) do
-    Enum.map(messages, fn envelope -> envelope |> Map.keys() |> hd() end)
+    Enum.map(messages, fn envelope ->
+      envelope
+      |> Map.keys()
+      |> hd()
+    end)
   end
 
   defp payloads(messages, type) do
@@ -209,7 +213,10 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
   # {type, the testRunHookStarted id it belongs to}.
   defp run_hook_window(messages) do
     for envelope <- messages,
-        type = envelope |> Map.keys() |> hd(),
+        type =
+          envelope
+          |> Map.keys()
+          |> hd(),
         type in ["testRunHookStarted", "attachment", "testRunHookFinished"],
         do: {type, envelope[type]["id"] || envelope[type]["testRunHookStartedId"]}
   end
@@ -217,17 +224,8 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
   # Every testStepFinished as {label, status} in emission order, where label
   # is the pickle step's text or :hook for scenario-hook steps.
   defp finished_steps(messages) do
-    step_texts =
-      for %{"pickle" => pickle} <- messages,
-          step <- pickle["steps"],
-          into: %{},
-          do: {step["id"], step["text"]}
-
-    test_steps =
-      for %{"testCase" => test_case} <- messages,
-          step <- test_case["testSteps"],
-          into: %{},
-          do: {step["id"], step}
+    step_texts = pickle_step_texts(messages)
+    test_steps = test_steps_by_id(messages)
 
     for %{"testStepFinished" => finished} <- messages do
       label =
@@ -240,26 +238,40 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     end
   end
 
+  defp pickle_step_texts(messages) do
+    for %{"pickle" => pickle} <- messages,
+        step <- pickle["steps"],
+        into: %{},
+        do: {step["id"], step["text"]}
+  end
+
+  defp test_steps_by_id(messages) do
+    for %{"testCase" => test_case} <- messages,
+        step <- test_case["testSteps"],
+        into: %{},
+        do: {step["id"], step}
+  end
+
   # Recursively collects declared ids ("id" keys) and references (keys
   # ending in Id/Ids) from decoded envelopes.
   defp walk_ids(value, acc \\ {[], []})
 
   defp walk_ids(value, acc) when is_map(value) do
-    Enum.reduce(value, acc, fn
-      {"id", id}, {ids, refs} ->
-        {[id | ids], refs}
-
-      {key, val}, {ids, refs} = acc ->
-        cond do
-          String.ends_with?(key, "Id") and is_binary(val) -> {ids, [val | refs]}
-          String.ends_with?(key, "Ids") and is_list(val) -> {ids, val ++ refs}
-          true -> walk_ids(val, acc)
-        end
-    end)
+    Enum.reduce(value, acc, fn {key, val}, acc -> walk_entry(key, val, acc) end)
   end
 
   defp walk_ids(value, acc) when is_list(value), do: Enum.reduce(value, acc, &walk_ids(&1, &2))
   defp walk_ids(_value, acc), do: acc
+
+  defp walk_entry("id", id, {ids, refs}), do: {[id | ids], refs}
+
+  defp walk_entry(key, val, {ids, refs} = acc) do
+    cond do
+      String.ends_with?(key, "Id") and is_binary(val) -> {ids, [val | refs]}
+      String.ends_with?(key, "Ids") and is_list(val) -> {ids, val ++ refs}
+      true -> walk_ids(val, acc)
+    end
+  end
 
   # --- Tests ---
 
@@ -306,7 +318,9 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     assert run_finished["success"] == true
 
     [step_finished | _rest] = payloads(run.messages, "testStepFinished")
-    assert %{"seconds" => _, "nanos" => _} = step_finished["testStepResult"]["duration"]
+
+    assert %{"seconds" => _seconds, "nanos" => _nanos} =
+             step_finished["testStepResult"]["duration"]
   end
 
   test "every id is unique and every reference resolves" do
@@ -363,8 +377,10 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
              {"another passing step", "SKIPPED"}
            ]
 
+    failed_payloads = payloads(run.messages, "testStepFinished")
+
     failed =
-      Enum.find(payloads(run.messages, "testStepFinished"), fn finished ->
+      Enum.find(failed_payloads, fn finished ->
         finished["testStepResult"]["status"] == "FAILED"
       end)
 
@@ -374,8 +390,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     assert run_finished["success"] == false
   end
 
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/behaviours/runner_outcomes.feature: A step that returns pending fails its scenario and skips the rest
+  # @scenario specs/behaviours/runner_outcomes.feature: A pending step fails its scenario and skips the rest
   test "pending and skipped signals carry their statuses" do
     run =
       run_messages(
@@ -397,7 +412,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
              {"another passing step", "SKIPPED"}
            ]
 
-    run =
+    run_2 =
       run_messages(
         """
         Feature: signals
@@ -408,15 +423,15 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
         steps: [Steps]
       )
 
-    # A skipped scenario is not a failure — the run stays green
-    assert run.passed == 1
+    # A skipped scenario is not a failure — the run_2 stays green
+    assert run_2.passed == 1
 
-    assert finished_steps(run.messages) == [
+    assert finished_steps(run_2.messages) == [
              {"a skipping step", "SKIPPED"},
              {"another passing step", "SKIPPED"}
            ]
 
-    [run_finished] = payloads(run.messages, "testRunFinished")
+    [run_finished] = payloads(run_2.messages, "testRunFinished")
     assert run_finished["success"] == true
   end
 
@@ -444,7 +459,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
 
     # ...but after a deliberate skip, nothing that follows runs *by
     # design*, so everything — matched or not — is SKIPPED.
-    run =
+    run_2 =
       run_messages(
         """
         Feature: failedish
@@ -455,7 +470,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
         steps: [Steps]
       )
 
-    assert finished_steps(run.messages) == [
+    assert finished_steps(run_2.messages) == [
              {"a skipping step", "SKIPPED"},
              {"a step nobody defined", "SKIPPED"}
            ]
@@ -484,7 +499,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
              {"a step nobody defined", "UNDEFINED"}
            ]
 
-    run =
+    run_2 =
       run_messages(
         """
         Feature: failedish via before hook
@@ -495,12 +510,11 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
         hooks: [FailingBeforeHook]
       )
 
-    assert {:hook, "FAILED"} in finished_steps(run.messages)
-    assert {"a step nobody defined", "UNDEFINED"} in finished_steps(run.messages)
+    assert {:hook, "FAILED"} in finished_steps(run_2.messages)
+    assert {"a step nobody defined", "UNDEFINED"} in finished_steps(run_2.messages)
   end
 
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/behaviours/hook_outcomes.feature: An after_all that raises fails the run after every after_all hook ran
+  # @scenario specs/behaviours/hook_outcomes.feature: An after_all that raises fails the run after all hooks ran
   test "a failing after_all hook fails the run in testRunFinished even when every scenario passed" do
     path =
       Path.join(
@@ -541,8 +555,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
   end
 
   # @scenario specs/behaviours/runner_outcomes.feature: A missing or an ambiguous step fails the run with its location
-  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-  # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried under a config limit
+  # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried
   test "undefined and ambiguous steps get their statuses and definition ids" do
     run =
       run_messages(
@@ -566,7 +579,7 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     [undefined_step | _rest] = test_case["testSteps"]
     assert undefined_step["stepDefinitionIds"] == []
 
-    run =
+    run_2 =
       run_messages(
         """
         Feature: ambiguous
@@ -576,12 +589,12 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
         steps: [AmbiguousSteps]
       )
 
-    assert run.failures == 1
-    assert finished_steps(run.messages) == [{"an ambiguous thing", "AMBIGUOUS"}]
+    assert run_2.failures == 1
+    assert finished_steps(run_2.messages) == [{"an ambiguous thing", "AMBIGUOUS"}]
 
     # Both matching definitions are referenced from the test step
-    [test_case] = payloads(run.messages, "testCase")
-    [ambiguous_step] = test_case["testSteps"]
+    [ambiguous_test_case] = payloads(run_2.messages, "testCase")
+    [ambiguous_step] = ambiguous_test_case["testSteps"]
     assert length(ambiguous_step["stepDefinitionIds"]) == 2
   end
 
@@ -696,8 +709,10 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
            ]
 
     # The failure cause reaches the stream
+    failed_hook_payloads = payloads(run.messages, "testStepFinished")
+
     failed_hook =
-      Enum.find(payloads(run.messages, "testStepFinished"), fn finished ->
+      Enum.find(failed_hook_payloads, fn finished ->
         finished["testStepResult"]["status"] == "FAILED"
       end)
 
@@ -724,8 +739,10 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
              {:hook, "SKIPPED"}
            ]
 
+    skipped_payloads = payloads(run.messages, "testStepFinished")
+
     skipped_hook =
-      Enum.find(payloads(run.messages, "testStepFinished"), fn finished ->
+      Enum.find(skipped_payloads, fn finished ->
         finished["testStepResult"]["status"] == "SKIPPED"
       end)
 
@@ -892,8 +909,10 @@ defmodule ExBdd.Behavior.MessagesEmissionTest do
     types = envelope_types(run.messages)
     first_hook_start = Enum.find_index(types, &(&1 == "testRunHookStarted"))
 
+    reversed_types = Enum.reverse(types)
+
     last_hook_start =
-      length(types) - 1 - Enum.find_index(Enum.reverse(types), &(&1 == "testRunHookStarted"))
+      length(types) - 1 - Enum.find_index(reversed_types, &(&1 == "testRunHookStarted"))
 
     # before_all runs lazily before the first scenario — and before its
     # testCase envelope, matching reference ordering; after_all runs after

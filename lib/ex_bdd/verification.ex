@@ -28,8 +28,10 @@ defmodule ExBdd.Verifier do
 
   alias ExBdd.Discovery.DiscoveryResult
   alias ExBdd.Gherkin.Pickles
+  alias ExBdd.Runtime
   alias ExBdd.StepRegistry
-  alias ExBdd.{Verification, VerificationError}
+  alias ExBdd.Verification
+  alias ExBdd.VerificationError
 
   @spec verify!(DiscoveryResult.t()) :: Verification.t()
   def verify!(%DiscoveryResult{} = discovery) do
@@ -37,20 +39,31 @@ defmodule ExBdd.Verifier do
     pickles = Enum.flat_map(compiled, &elem(&1, 1))
 
     {step_errors, used_bindings} = verify_steps(pickles, discovery)
-
-    errors =
-      corpus_errors(discovery, compiled, pickles) ++
-        scenario_errors(discovery.features) ++
-        step_errors ++ unused_binding_errors(discovery.step_registry, used_bindings)
+    errors = all_errors(discovery, compiled, pickles, step_errors, used_bindings)
 
     if errors != [] do
       raise VerificationError, errors: errors
     end
 
+    summary(discovery, pickles)
+  end
+
+  defp all_errors(discovery, compiled, pickles, step_errors, used_bindings) do
+    corpus_errors(discovery, compiled, pickles) ++
+      scenario_errors(discovery.features) ++
+      step_errors ++ unused_binding_errors(discovery.step_registry, used_bindings)
+  end
+
+  defp summary(discovery, pickles) do
+    step_count =
+      pickles
+      |> Enum.map(&length(&1.steps))
+      |> Enum.sum()
+
     %Verification{
       feature_count: length(discovery.features),
       scenario_count: length(pickles),
-      step_count: Enum.sum(Enum.map(pickles, &length(&1.steps))),
+      step_count: step_count,
       binding_count: length(StepRegistry.definitions(discovery.step_registry))
     }
   end
@@ -58,21 +71,28 @@ defmodule ExBdd.Verifier do
   defp corpus_errors(discovery, compiled, pickles) do
     definitions = StepRegistry.definitions(discovery.step_registry)
 
-    []
-    |> maybe_add(discovery.features == [], "No feature files were discovered")
-    |> maybe_add(definitions == [], "No step bindings were discovered")
-    |> maybe_add(discovery.features != [] and pickles == [], "No executable scenarios were found")
-    |> Kernel.++(
+    corpus =
+      []
+      |> maybe_add(discovery.features == [], "No feature files were discovered")
+      |> maybe_add(definitions == [], "No step bindings were discovered")
+      |> maybe_add(
+        discovery.features != [] and pickles == [],
+        "No executable scenarios were found"
+      )
+      |> Enum.reverse()
+
+    without_scenarios =
       for {feature, _feature_pickles} <- compiled,
           scenarios(feature) == [],
           do: "#{feature.file}: feature #{inspect(feature.name)} has no scenarios"
-    )
-    |> Kernel.++(
+
+    without_executables =
       for {feature, feature_pickles} <- compiled,
           scenarios(feature) != [] and feature_pickles == [],
           do:
             "#{feature.file}: feature #{inspect(feature.name)} expands to no executable scenarios"
-    )
+
+    corpus ++ without_scenarios ++ without_executables
   end
 
   defp scenario_errors(features) do
@@ -88,17 +108,22 @@ defmodule ExBdd.Verifier do
     []
     |> maybe_add("When" not in keywords, "#{location} requires an explicit When step")
     |> maybe_add("Then" not in keywords, "#{location} requires an explicit Then step")
+    |> Enum.reverse()
   end
 
+  # Errors accumulate newest first; each builder reverses once at the end.
   defp verify_steps(pickles, discovery) do
-    Enum.reduce(pickles, {[], MapSet.new()}, &verify_pickle_steps(&1, &2, discovery))
+    {errors, used} =
+      Enum.reduce(pickles, {[], %{}}, &verify_pickle_steps(&1, &2, discovery))
+
+    {Enum.reverse(errors), used}
   end
 
   defp verify_pickle_steps(pickle, accumulator, discovery) do
     Enum.reduce(pickle.steps, accumulator, fn pickle_step, {errors, used} ->
       # resolve/2 matches without converting arguments: parameter type
       # transforms are user code and run only when the step does.
-      keys = ExBdd.Runtime.matching_definition_keys(pickle_step.text, discovery.step_registry)
+      keys = Runtime.matching_definition_keys(pickle_step.text, discovery.step_registry)
 
       location =
         "#{pickle.uri}:#{pickle_step.step.line} scenario #{inspect(pickle.scenario_name)}, " <>
@@ -106,13 +131,13 @@ defmodule ExBdd.Verifier do
 
       case keys do
         [] ->
-          {errors ++ ["#{location} has no matching binding"], used}
+          {["#{location} has no matching binding" | errors], used}
 
         [key] ->
-          {errors, MapSet.put(used, key)}
+          {errors, Map.put(used, key, true)}
 
         multiple ->
-          {errors ++ ["#{location} matches #{length(multiple)} bindings"], used}
+          {["#{location} matches #{length(multiple)} bindings" | errors], used}
       end
     end)
   end
@@ -121,7 +146,7 @@ defmodule ExBdd.Verifier do
     step_registry
     |> StepRegistry.definitions()
     |> Enum.reject(fn definition ->
-      MapSet.member?(used_bindings, ExBdd.Runtime.definition_key(definition))
+      Map.has_key?(used_bindings, Runtime.definition_key(definition))
     end)
     |> Enum.map(fn definition ->
       "#{definition.file}:#{definition.line} binding #{StepRegistry.Definition.display_pattern(definition)} is not used"
@@ -129,9 +154,10 @@ defmodule ExBdd.Verifier do
   end
 
   defp scenarios(feature) do
-    feature.scenarios ++ Enum.flat_map(Map.get(feature, :rules, []), & &1.scenarios)
+    rules = Map.get(feature, :rules, [])
+    feature.scenarios ++ Enum.flat_map(rules, & &1.scenarios)
   end
 
-  defp maybe_add(errors, true, error), do: errors ++ [error]
+  defp maybe_add(errors, true, error), do: [error | errors]
   defp maybe_add(errors, false, _error), do: errors
 end

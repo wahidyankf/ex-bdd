@@ -38,7 +38,8 @@ defmodule GherkinParseSteps do
   step "the parser raises a parse error whose message starts with {string}",
        %{args: [prefix]} = context do
     assert %ExBdd.Gherkin.ParseError{} = context.parse_error
-    assert String.starts_with?(Exception.message(context.parse_error), prefix)
+    message = Exception.message(context.parse_error)
+    assert String.starts_with?(message, prefix)
     context
   end
 end

@@ -11,8 +11,7 @@ defmodule ExBdd.PendingSkippedTest do
   cross-scenario ordering.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   import ExUnit.CaptureIO
 
   alias ExBdd.BehaviorCase.Collector
@@ -150,8 +149,7 @@ defmodule ExBdd.PendingSkippedTest do
   end
 
   describe "pending steps (CCK pending)" do
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/runner_outcomes.feature: A step that returns pending fails its scenario and skips the rest
+    # @scenario specs/behaviours/runner_outcomes.feature: A pending step fails its scenario and skips the rest
     test "pending fails the scenario and skips the remaining steps" do
       run = run_feature(fixture("pending"), steps: [Steps])
 
@@ -270,8 +268,7 @@ defmodule ExBdd.PendingSkippedTest do
       assert count(events, :skip_after_hook) == 1
     end
 
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/hook_outcomes.feature: A before hook that returns pending or an error fails its scenario
+    # @scenario specs/behaviours/hook_outcomes.feature: A before hook that is pending or errors fails its scenario
     test "pending from a before hook fails the scenario without running steps" do
       defmodule PendingBeforeHooks do
         use ExBdd.Hooks

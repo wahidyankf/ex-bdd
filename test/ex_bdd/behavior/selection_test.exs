@@ -8,8 +8,7 @@ defmodule ExBdd.Behavior.SelectionTest do
   not exercised here.
   """
 
-  use ExUnit.Case
-
+  use ExUnit.Case, async: false
   alias ExBdd.CorpusFixtures
 
   setup do
@@ -17,19 +16,19 @@ defmodule ExBdd.Behavior.SelectionTest do
   end
 
   test "--only ex_bdd selects every generated scenario", %{modules: modules} do
-    assert %{total: 3, failures: 0, excluded: 0} = CorpusFixtures.run_only(modules, "ex_bdd")
+    assert %{total: 3, failures: 0, excluded: 0} = CorpusFixtures.run_only(modules, :ex_bdd)
   end
 
   test "--only feature_<name> selects the scenarios of that feature alone", %{modules: modules} do
     assert %{total: 3, failures: 0, excluded: 1} =
-             CorpusFixtures.run_only(modules, "feature_alpha_selection")
+             CorpusFixtures.run_only(modules, :feature_alpha_selection)
 
     assert %{total: 3, failures: 0, excluded: 2} =
-             CorpusFixtures.run_only(modules, "feature_beta_selection")
+             CorpusFixtures.run_only(modules, :feature_beta_selection)
   end
 
   test "a tag that no generated feature carries selects nothing", %{modules: modules} do
     assert %{total: 3, failures: 0, excluded: 3} =
-             CorpusFixtures.run_only(modules, "feature_missing")
+             CorpusFixtures.run_only(modules, :feature_missing)
   end
 end

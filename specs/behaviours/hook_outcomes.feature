@@ -24,7 +24,7 @@ Feature: Hook and step outcomes that skip a scenario or observe a step
   # Behaviour: BH-50
   # Exemption(e2e): hook outcomes reach a run only through hook return values; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: A before hook that returns pending or an error fails its scenario
+  Scenario: A before hook that is pending or errors fails its scenario
     When the sub-run "a before hook returns pending or an error" runs
     Then the sub-run has 2 failures and 0 passed
     And the sub-run events do not include "step_ran"
@@ -32,7 +32,7 @@ Feature: Hook and step outcomes that skip a scenario or observe a step
   # Behaviour: BH-52
   # Exemption(e2e): hook outcomes reach a run only through hook return values; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: A before_all that returns an error fails every scenario in the run
+  Scenario: A before_all that errors fails every scenario in the run
     When the sub-run "a before_all returns an error" runs
     Then the sub-run has 2 failures and 0 passed
     And the sub-run output contains "warm-up failed"
@@ -41,7 +41,7 @@ Feature: Hook and step outcomes that skip a scenario or observe a step
   # Behaviour: BH-53
   # Exemption(e2e): hook outcomes reach a run only through hook return values; alternative-proof: test:integration
   @e2e-exempt
-  Scenario: An after_all that raises fails the run after every after_all hook ran
+  Scenario: An after_all that raises fails the run after all hooks ran
     When the sub-run "an after_all raises" runs
     Then the sub-run raised "cleanup failed on purpose"
     And the sub-run events are "scenario_step; after_all_exploding; after_all_first"

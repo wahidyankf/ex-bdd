@@ -6,8 +6,7 @@ defmodule ExBdd.PickleSemanticsTest do
   background does not run.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule Steps do

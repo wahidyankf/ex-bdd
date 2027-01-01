@@ -10,8 +10,7 @@ defmodule ExBdd.CckBehaviorTest do
   are added by the issues that implement them — see issues #17–#29.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule MinimalSteps do
@@ -264,8 +263,9 @@ defmodule ExBdd.CckBehaviorTest do
       assert Enum.count(run.events, &(&1 == :before)) == 2
       assert Enum.count(run.events, &(&1 == :after)) == 2
 
-      assert Enum.chunk_every(run.events, 3)
-             |> Enum.all?(fn [b, _step, a] ->
+      chunks = Enum.chunk_every(run.events, 3)
+
+      assert Enum.all?(chunks, fn [b, _step, a] ->
                b == :before and a == :after
              end)
     end
@@ -317,8 +317,12 @@ defmodule ExBdd.CckBehaviorTest do
       assert run.output =~ "BOOM"
 
       # CCK: the first line of the stack trace references the feature file
-      stacktrace_section = run.output |> String.split("stacktrace:") |> List.last()
-      [first_frame | _] = String.split(stacktrace_section, "\n", trim: true)
+      stacktrace_section =
+        run.output
+        |> String.split("stacktrace:")
+        |> List.last()
+
+      [first_frame | _rest] = String.split(stacktrace_section, "\n", trim: true)
       assert first_frame =~ "stack-traces.feature:10"
     end
   end

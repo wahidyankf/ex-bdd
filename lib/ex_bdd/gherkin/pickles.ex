@@ -124,7 +124,11 @@ defmodule ExBdd.Gherkin.Pickles do
   hand-built ASTs).
   """
 
-  alias ExBdd.Gherkin.{Pickle, PickleStep}
+  alias ExBdd.Gherkin.Pickle
+  alias ExBdd.Gherkin.PickleStep
+  alias ExBdd.Gherkin.Scenario
+  alias ExBdd.Gherkin.ScenarioOutline
+  alias ExBdd.Gherkin.Step
 
   defmodule Compilation do
     @moduledoc "Result of `ExBdd.Gherkin.Pickles.compile/2`."
@@ -132,7 +136,7 @@ defmodule ExBdd.Gherkin.Pickles do
 
     @type t :: %__MODULE__{
             document: map(),
-            pickles: [ExBdd.Gherkin.Pickle.t()],
+            pickles: [Pickle.t()],
             comments: [map()],
             next_id: non_neg_integer()
           }
@@ -149,43 +153,62 @@ defmodule ExBdd.Gherkin.Pickles do
   def compile(feature, start_id \\ 0) do
     uri = Map.get(feature, :file)
 
-    {feature_tags, ids} =
+    {feature_tags, after_tags} =
       build_tags(feature.tags, Map.get(feature, :tag_lines), Map.get(feature, :line), start_id)
 
-    {background_children, background_source, ids} =
-      build_background_child(feature.background, ids)
+    {children, background_source, sources, after_rules} = build_children(feature, after_tags)
+    document = feature_document(feature, feature_tags, children)
 
-    {scenario_children, scenario_sources, ids} =
-      build_scenario_definitions(feature.scenarios, ids)
+    {pickles, next_id} = build_pickles(sources, background_source, feature_tags, uri, after_rules)
 
-    {rule_children, rule_sources, ids} =
-      build_rules(Map.get(feature, :rules, []), ids)
+    %Compilation{
+      document: document,
+      pickles: pickles,
+      comments: comment_nodes(Map.get(feature, :comments)),
+      next_id: next_id
+    }
+  end
 
-    document = %{
+  # The background, scenario, and rule children of the feature, in document
+  # order, with the sources that pickles are built from.
+  defp build_children(feature, after_tags) do
+    {background_children, background_source, after_background} =
+      build_background_child(feature.background, after_tags)
+
+    {scenario_children, scenario_sources, after_scenarios} =
+      build_scenario_definitions(feature.scenarios, after_background)
+
+    {rule_children, rule_sources, after_rules} =
+      build_rules(Map.get(feature, :rules, []), after_scenarios)
+
+    children = background_children ++ scenario_children ++ rule_children
+    sources = all_sources(scenario_sources, rule_sources)
+    {children, background_source, sources, after_rules}
+  end
+
+  defp feature_document(feature, feature_tags, children) do
+    %{
       location: location(Map.get(feature, :line)),
       language: "en",
       keyword: "Feature",
       name: feature.name,
       description: feature.description,
       tags: Enum.map(feature_tags, & &1.tag),
-      children: background_children ++ scenario_children ++ rule_children
+      children: children
     }
+  end
 
-    sources =
-      Enum.map(scenario_sources, &Map.put(&1, :rule, nil)) ++
-        Enum.flat_map(rule_sources, fn {rule, sources} ->
-          Enum.map(sources, &Map.put(&1, :rule, rule))
-        end)
+  defp all_sources(scenario_sources, rule_sources) do
+    Enum.map(scenario_sources, &Map.put(&1, :rule, nil)) ++
+      Enum.flat_map(rule_sources, fn {rule, sources} ->
+        Enum.map(sources, &Map.put(&1, :rule, rule))
+      end)
+  end
 
-    {pickles, next_id} =
-      build_pickles(sources, background_source, feature_tags, uri, ids)
-
-    comments =
-      for {line, text} <- Map.get(feature, :comments) || [] do
-        %{location: location(line), text: text}
-      end
-
-    %Compilation{document: document, pickles: pickles, comments: comments, next_id: next_id}
+  defp comment_nodes(comments) do
+    for {line, text} <- comments || [] do
+      %{location: location(line), text: text}
+    end
   end
 
   # ============================================================
@@ -201,7 +224,7 @@ defmodule ExBdd.Gherkin.Pickles do
   def location(nil), do: %{line: 1}
   def location(line), do: %{line: line + 1}
 
-  defp next(ids), do: {Integer.to_string(ids), ids + 1}
+  defp next(ids), do: {to_string(ids), ids + 1}
 
   # Tags get ids (pickle tags reference them). Parsed features record each
   # tag's own line (`tag_lines`, parallel to `tags`); hand-built ASTs fall
@@ -229,8 +252,8 @@ defmodule ExBdd.Gherkin.Pickles do
   defp build_background_child(nil, ids), do: {[], nil, ids}
 
   defp build_background_child(background, ids) do
-    {step_entries, ids} = build_steps(background.steps, ids)
-    {id, ids} = next(ids)
+    {step_entries, after_steps} = build_steps(background.steps, ids)
+    {id, after_id} = next(after_steps)
 
     child = %{
       background: %{
@@ -243,14 +266,14 @@ defmodule ExBdd.Gherkin.Pickles do
       }
     }
 
-    {[child], %{step_entries: step_entries}, ids}
+    {[child], %{step_entries: step_entries}, after_id}
   end
 
   defp build_scenario_definitions(definitions, ids) do
     {pairs, ids} =
       Enum.map_reduce(definitions, ids, fn
-        %ExBdd.Gherkin.Scenario{} = scenario, ids -> build_scenario(scenario, ids)
-        %ExBdd.Gherkin.ScenarioOutline{} = outline, ids -> build_outline(outline, ids)
+        %Scenario{} = scenario, ids -> build_scenario(scenario, ids)
+        %ScenarioOutline{} = outline, ids -> build_outline(outline, ids)
       end)
 
     {children, sources} = Enum.unzip(pairs)
@@ -258,11 +281,11 @@ defmodule ExBdd.Gherkin.Pickles do
   end
 
   defp build_scenario(scenario, ids) do
-    {tag_entries, ids} =
+    {tag_entries, after_tags} =
       build_tags(scenario.tags, Map.get(scenario, :tag_lines), scenario.line, ids)
 
-    {step_entries, ids} = build_steps(scenario.steps, ids)
-    {id, ids} = next(ids)
+    {step_entries, after_steps} = build_steps(scenario.steps, after_tags)
+    {id, after_id} = next(after_steps)
 
     child = %{
       scenario: %{
@@ -285,29 +308,20 @@ defmodule ExBdd.Gherkin.Pickles do
       step_entries: step_entries
     }
 
-    {{child, source}, ids}
+    {{child, source}, after_id}
   end
 
   defp build_outline(outline, ids) do
-    {tag_entries, ids} =
+    {tag_entries, after_tags} =
       build_tags(outline.tags, Map.get(outline, :tag_lines), outline.line, ids)
 
-    {step_entries, ids} = build_steps(outline.steps, ids)
-    {examples_entries, ids} = Enum.map_reduce(outline.examples, ids, &build_examples/2)
-    {id, ids} = next(ids)
+    {step_entries, after_steps} = build_steps(outline.steps, after_tags)
 
-    child = %{
-      scenario: %{
-        id: id,
-        location: location(outline.line),
-        keyword: outline.keyword,
-        name: outline.name,
-        description: outline.description,
-        tags: Enum.map(tag_entries, & &1.tag),
-        steps: Enum.map(step_entries, & &1.node),
-        examples: Enum.map(examples_entries, & &1.node)
-      }
-    }
+    {examples_entries, after_examples} =
+      Enum.map_reduce(outline.examples, after_steps, &build_examples/2)
+
+    {id, after_id} = next(after_examples)
+    child = %{scenario: outline_node(outline, id, tag_entries, step_entries, examples_entries)}
 
     source = %{
       kind: :outline,
@@ -318,24 +332,30 @@ defmodule ExBdd.Gherkin.Pickles do
       examples_entries: examples_entries
     }
 
-    {{child, source}, ids}
+    {{child, source}, after_id}
+  end
+
+  defp outline_node(outline, id, tag_entries, step_entries, examples_entries) do
+    %{
+      id: id,
+      location: location(outline.line),
+      keyword: outline.keyword,
+      name: outline.name,
+      description: outline.description,
+      tags: Enum.map(tag_entries, & &1.tag),
+      steps: Enum.map(step_entries, & &1.node),
+      examples: Enum.map(examples_entries, & &1.node)
+    }
   end
 
   defp build_examples(examples, ids) do
-    {tag_entries, ids} =
+    {tag_entries, after_tags} =
       build_tags(examples.tags, Map.get(examples, :tag_lines), examples.line, ids)
 
     header_line = examples.table_header_line || row_line(examples.line, 0)
-    {header_row, ids} = build_table_row(examples.table_header, header_line, ids)
-
-    {body_rows, ids} =
-      examples.table_body
-      |> Enum.with_index(1)
-      |> Enum.map_reduce(ids, fn {row, index}, ids ->
-        build_table_row(row, body_row_line(examples, index), ids)
-      end)
-
-    {id, ids} = next(ids)
+    {header_row, after_header} = build_table_row(examples.table_header, header_line, after_tags)
+    {body_rows, after_body} = build_body_rows(examples, after_header)
+    {id, after_id} = next(after_body)
 
     node = %{
       id: id,
@@ -355,7 +375,15 @@ defmodule ExBdd.Gherkin.Pickles do
       tag_entries: tag_entries
     }
 
-    {entry, ids}
+    {entry, after_id}
+  end
+
+  defp build_body_rows(examples, ids) do
+    examples.table_body
+    |> Enum.with_index(1)
+    |> Enum.map_reduce(ids, fn {row, index}, ids ->
+      build_table_row(row, body_row_line(examples, index), ids)
+    end)
   end
 
   # Fallback for hand-built ASTs without recorded lines: assume rows sit
@@ -375,7 +403,7 @@ defmodule ExBdd.Gherkin.Pickles do
   end
 
   defp build_table_row(cells, line, ids) do
-    {id, ids} = next(ids)
+    {id, after_id} = next(ids)
 
     row = %{
       id: id,
@@ -383,7 +411,7 @@ defmodule ExBdd.Gherkin.Pickles do
       cells: Enum.map(cells, fn value -> %{location: location(line), value: value} end)
     }
 
-    {row, ids}
+    {row, after_id}
   end
 
   defp build_steps(steps, ids) do
@@ -394,8 +422,8 @@ defmodule ExBdd.Gherkin.Pickles do
   end
 
   defp build_step_node(step, ids) do
-    {argument, ids} = build_step_argument(step, ids)
-    {id, ids} = next(ids)
+    {argument, after_argument} = build_step_argument(step, ids)
+    {id, after_id} = next(after_argument)
 
     node =
       Map.merge(
@@ -409,7 +437,7 @@ defmodule ExBdd.Gherkin.Pickles do
         argument
       )
 
-    {node, ids}
+    {node, after_id}
   end
 
   defp build_step_argument(%{docstring: docstring} = step, ids) when is_binary(docstring) do
@@ -423,15 +451,15 @@ defmodule ExBdd.Gherkin.Pickles do
     {%{docString: doc_string}, ids}
   end
 
-  defp build_step_argument(%{datatable: [_ | _] = datatable} = step, ids) do
-    {rows, ids} =
+  defp build_step_argument(%{datatable: [_first_row | _more] = datatable} = step, ids) do
+    {rows, after_rows} =
       datatable
       |> Enum.with_index()
       |> Enum.map_reduce(ids, fn {row, index}, ids ->
         build_table_row(row, datatable_row_line(step, index), ids)
       end)
 
-    {%{dataTable: %{location: location(datatable_row_line(step, 0)), rows: rows}}, ids}
+    {%{dataTable: %{location: location(datatable_row_line(step, 0)), rows: rows}}, after_rows}
   end
 
   defp build_step_argument(_step, ids), do: {%{}, ids}
@@ -456,16 +484,16 @@ defmodule ExBdd.Gherkin.Pickles do
   defp build_rules(rules, ids) do
     {pairs, ids} =
       Enum.map_reduce(rules, ids, fn rule, ids ->
-        {rule_tag_entries, ids} =
+        {rule_tag_entries, after_tags} =
           build_tags(rule.tags, Map.get(rule, :tag_lines), rule.line, ids)
 
-        {background_children, background_source, ids} =
-          build_background_child(rule.background, ids)
+        {background_children, background_source, after_background} =
+          build_background_child(rule.background, after_tags)
 
-        {scenario_children, scenario_sources, ids} =
-          build_scenario_definitions(rule.scenarios, ids)
+        {scenario_children, scenario_sources, after_scenarios} =
+          build_scenario_definitions(rule.scenarios, after_background)
 
-        {id, ids} = next(ids)
+        {id, after_id} = next(after_scenarios)
 
         child = %{
           rule: %{
@@ -485,7 +513,7 @@ defmodule ExBdd.Gherkin.Pickles do
           background_source: background_source
         }
 
-        {{child, {rule_info, scenario_sources}}, ids}
+        {{child, {rule_info, scenario_sources}}, after_id}
       end)
 
     {children, source_groups} = Enum.unzip(pairs)
@@ -509,8 +537,8 @@ defmodule ExBdd.Gherkin.Pickles do
     scenario = source.scenario
 
     step_sources = pickle_step_sources(source, background_source)
-    {pickle_steps, ids} = build_pickle_steps(step_sources, %{}, nil, ids)
-    {id, ids} = next(ids)
+    {pickle_steps, after_steps} = build_pickle_steps(step_sources, %{}, nil, ids)
+    {id, after_id} = next(after_steps)
 
     pickle = %Pickle{
       id: id,
@@ -526,7 +554,7 @@ defmodule ExBdd.Gherkin.Pickles do
       own_tags: own_tags(source)
     }
 
-    {[pickle], ids}
+    {[pickle], after_id}
   end
 
   defp build_outline_pickles(%{examples_entries: []} = source, _background, _tags, _uri, _ids) do
@@ -547,11 +575,15 @@ defmodule ExBdd.Gherkin.Pickles do
       examples.table_body
       |> Enum.with_index(1)
       |> Enum.flat_map_reduce(ids, fn {row, row_index}, ids ->
-        substitutions = examples.table_header |> Enum.zip(row) |> Map.new()
+        substitutions =
+          examples.table_header
+          |> Enum.zip(row)
+          |> Map.new()
+
         row_id = Enum.at(examples_entry.row_ids, row_index - 1)
 
-        {pickle_steps, ids} = build_pickle_steps(step_sources, substitutions, row_id, ids)
-        {id, ids} = next(ids)
+        {pickle_steps, after_steps} = build_pickle_steps(step_sources, substitutions, row_id, ids)
+        {id, after_id} = next(after_steps)
 
         pickle = %Pickle{
           id: id,
@@ -569,7 +601,7 @@ defmodule ExBdd.Gherkin.Pickles do
           own_tags: own_tags(source, examples_entry)
         }
 
-        {[pickle], ids}
+        {[pickle], after_id}
       end)
     end)
   end
@@ -612,7 +644,7 @@ defmodule ExBdd.Gherkin.Pickles do
       Enum.map_reduce(step_sources, {ids, :unknown}, fn entry, {ids, previous_type} ->
         type = step_type(entry.step.keyword, previous_type)
         step = if entry.own, do: substitute_step(entry.step, substitutions), else: entry.step
-        ast_node_ids = if entry.own, do: [entry.id] ++ List.wrap(row_id), else: [entry.id]
+        ast_node_ids = pickle_step_node_ids(entry, row_id)
         {id, ids} = next(ids)
 
         pickle_step = %PickleStep{
@@ -630,6 +662,10 @@ defmodule ExBdd.Gherkin.Pickles do
     {pickle_steps, ids}
   end
 
+  defp pickle_step_node_ids(%{own: true, id: id}, nil), do: [id]
+  defp pickle_step_node_ids(%{own: true, id: id}, row_id), do: [id, row_id]
+  defp pickle_step_node_ids(%{id: id}, _row_id), do: [id]
+
   # Pickle tags: everything in effect, outermost first (feature, rule,
   # outline/scenario, examples), referencing the document tag ids.
   defp pickle_tags(feature_tags, source, examples_entry \\ nil) do
@@ -640,9 +676,9 @@ defmodule ExBdd.Gherkin.Pickles do
       end
 
     examples_tag_entries = if examples_entry, do: examples_entry.tag_entries, else: []
+    all_entries = feature_tags ++ rule_tag_entries ++ source.tag_entries ++ examples_tag_entries
 
-    (feature_tags ++ rule_tag_entries ++ source.tag_entries ++ examples_tag_entries)
-    |> Enum.map(fn entry -> %{name: "@" <> entry.name, ast_node_id: entry.id} end)
+    Enum.map(all_entries, fn entry -> %{name: "@" <> entry.name, ast_node_id: entry.id} end)
   end
 
   # The scenario's effective own tags for test generation, most specific
@@ -668,7 +704,7 @@ defmodule ExBdd.Gherkin.Pickles do
 
   defp substitute_step(step, substitutions) when substitutions == %{}, do: step
 
-  defp substitute_step(%ExBdd.Gherkin.Step{} = step, substitutions) do
+  defp substitute_step(%Step{} = step, substitutions) do
     %{
       step
       | text: substitute_placeholders(step.text, substitutions),

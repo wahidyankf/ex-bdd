@@ -6,16 +6,16 @@ for file in "$@"; do
 	# A selected path can be a deletion. It has no working-tree bytes to format,
 	# and asking either formatter to read it turns a valid removal into a false
 	# pre-commit failure.
-	[[ -e "$file" || -L "$file" ]] || continue
-	case "$file" in
+	[[ -e "${file}" || -L "${file}" ]] || continue
+	case "${file}" in
 	*.ex | *.exs)
 		# The pre-commit hook holds the outer HIPPO boundary, and this call inherits its session as a nested
 		# guarded call, so the Elixir formatter never runs outside one.
-		./hippo run --class ephemeral --resource-tier light --disk-path . -- mix format "$file"
+		./hippo run --class ephemeral --resource-tier light --disk-path . -- mix format "${file}"
 		;;
 	*.md | *.json | *.jsonc | *.yml | *.yaml | *.js | *.mjs | *.cjs | *.ts)
 		# A path that .oxfmtrc.json ignores is skipped without failing the commit; a real formatter error still fails.
-		oxfmt --no-error-on-unmatched-pattern --write "$file"
+		oxfmt --no-error-on-unmatched-pattern --write "${file}"
 		;;
 	*) ;;
 	esac

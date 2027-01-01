@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+### Breaking Changes
+
+- The Hex dependency pins are now exact: `nimble_parsec` is `== 1.4.2` (was `~> 1.4`), and optional `igniter`
+  is `== 0.8.4` (was `~> 0.8.3`). A consuming project that requires any other version of either, such as
+  `igniter ~> 0.8.5`, no longer resolves.
+
+### Changed
+
+- The Elixir toolchain pin moves to 1.20.5 on OTP 29.2. The pull-request matrix tests exact patch pairs: 1.18.0 on OTP
+  26.2.5.21, 1.19.7 on OTP 28.5.0.11, 1.20.5 on OTP 28.5.0.11, and 1.20.5 on OTP 29.2.
+- Dialyzer is no longer deferred: `mix dialyzer` runs as a gate, and `test:quick` runs it through `typecheck`.
+- The npm retirement step runs as the Node script `scripts/retire-ci-node-npm.mjs`.
+
+### Added
+
+- Gates for ShellCheck and shfmt over every tracked shell file, the Semgrep rules and their tests, pip-audit, Markdown
+  front matter, Markdown heading hierarchy, and README indexes.
+- Reference pages in `docs/reference/`: the gate inventory, the stack pins, and the security waivers.
+- The `mix-docs` gate runs `mix docs --warnings-as-errors` in the dev environment on pull requests and main.
+
+### Removed
+
+- The Python npm retirement script and its test.
+
 ## v0.1.0 (2026-10-29)
 
 This fork is independent of upstream [huddlz-hq/cucumber](https://github.com/huddlz-hq/cucumber)

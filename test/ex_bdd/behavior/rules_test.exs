@@ -4,8 +4,7 @@ defmodule ExBdd.RulesBehaviorTest do
   `rules-backgrounds` samples plus targeted cases from the issue checklist.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule ChocolateSteps do

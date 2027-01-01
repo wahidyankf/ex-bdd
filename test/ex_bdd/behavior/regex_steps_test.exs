@@ -3,8 +3,7 @@ defmodule ExBdd.RegexStepsBehaviorTest do
   Behavior tests for regular expression step definitions (#24).
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defmodule RegexSteps do

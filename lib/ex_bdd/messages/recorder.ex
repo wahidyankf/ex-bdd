@@ -107,9 +107,11 @@ defmodule ExBdd.Messages.Recorder do
 
   @doc false
   # The stream as NDJSON: one encoded envelope per line.
-  @spec to_ndjson(t()) :: iodata()
+  @spec to_ndjson(t()) :: [iodata()]
   def to_ndjson(recorder) do
-    recorder |> envelopes() |> Enum.map(&[Messages.encode!(&1), "\n"])
+    recorder
+    |> envelopes()
+    |> Enum.map(&[Messages.encode!(&1), "\n"])
   end
 
   # Emits testRunStarted exactly once, after all static envelopes and
@@ -117,8 +119,7 @@ defmodule ExBdd.Messages.Recorder do
   defp ensure_run_started(%__MODULE__{run_started_id: nil} = recorder, now) do
     {[id], recorder} = take_ids(recorder, 1)
 
-    %{recorder | run_started_id: id}
-    |> append([Messages.test_run_started(id, now)])
+    append(%{recorder | run_started_id: id}, [Messages.test_run_started(id, now)])
   end
 
   defp ensure_run_started(recorder, _now), do: recorder
@@ -129,37 +130,26 @@ defmodule ExBdd.Messages.Recorder do
   # which steps are skipped before the after hooks run.
   defp apply_event(recorder, {:open_test_case, %TestCase{} = test_case}, _now) do
     test_steps = TestCase.test_steps(test_case)
-    {[test_case_id | ids], recorder} = take_ids(recorder, length(test_steps) + 1)
-    step_ids = test_steps |> Enum.map(& &1.position) |> Enum.zip(ids) |> Map.new()
+    {[test_case_id | ids], after_ids} = take_ids(recorder, length(test_steps) + 1)
+    step_ids = step_ids_by_position(test_steps, ids)
+    envelope = test_case_envelope(recorder, test_case, test_case_id, test_steps, step_ids)
+    planned = planned_test_case(test_case, test_steps, step_ids)
 
-    envelope =
-      Messages.test_case(
-        test_case_id,
-        test_case.pickle_id,
-        Enum.map(test_steps, &test_step_envelope(recorder, &1, step_ids)),
-        recorder.run_started_id
-      )
-
-    unrun = fn test_step ->
-      {Map.fetch!(step_ids, test_step.position), never_ran_status(test_step)}
-    end
-
-    planned = %{
-      steps: Enum.map(test_steps, unrun),
-      skippable: Enum.map(test_case.before_hooks ++ test_case.pickle_test_steps, unrun)
+    planned_recorder = %{
+      after_ids
+      | test_cases: Map.put(after_ids.test_cases, test_case_id, planned)
     }
 
-    recorder = put_in(recorder.test_cases[test_case_id], planned)
-    {%{test_case_id: test_case_id, step_ids: step_ids}, append(recorder, [envelope])}
+    {%{test_case_id: test_case_id, step_ids: step_ids}, append(planned_recorder, [envelope])}
   end
 
   # Emits testCaseStarted for one attempt (1-based here, 0-based in the
   # message).
   defp apply_event(recorder, {:start_attempt, test_case_id, attempt}, now) do
-    {[id], recorder} = take_ids(recorder, 1)
-    tracking = %{test_case_id: test_case_id, started: MapSet.new(), finished: MapSet.new()}
-    recorder = put_in(recorder.attempts[id], tracking)
-    {id, append(recorder, [Messages.test_case_started(id, test_case_id, attempt - 1, now)])}
+    {[id], after_ids} = take_ids(recorder, 1)
+    tracking = %{test_case_id: test_case_id, started: %{}, finished: %{}}
+    tracked = put_in(after_ids.attempts[id], tracking)
+    {id, append(tracked, [Messages.test_case_started(id, test_case_id, attempt - 1, now)])}
   end
 
   defp apply_event(recorder, {:step_started, case_started_id, step_id}, now) do
@@ -201,11 +191,15 @@ defmodule ExBdd.Messages.Recorder do
   end
 
   defp apply_event(recorder, {:close_attempt, case_started_id, will_be_retried}, now) do
-    recorder |> close_attempt(case_started_id, :failedish, will_be_retried, now) |> ok()
+    recorder
+    |> close_attempt(case_started_id, :failedish, will_be_retried, now)
+    |> ok()
   end
 
   defp apply_event(recorder, {:attachment, attachment, message_ref}, _now) do
-    recorder |> append([Messages.attachment(attachment, message_ref)]) |> ok()
+    recorder
+    |> append([Messages.attachment(attachment, message_ref)])
+    |> ok()
   end
 
   defp apply_event(recorder, {:run_hook_started, hook_ref}, now) do
@@ -237,6 +231,34 @@ defmodule ExBdd.Messages.Recorder do
 
   defp ok(recorder), do: {:ok, recorder}
 
+  defp step_ids_by_position(test_steps, ids) do
+    test_steps
+    |> Enum.map(& &1.position)
+    |> Enum.zip(ids)
+    |> Map.new()
+  end
+
+  defp test_case_envelope(recorder, test_case, test_case_id, test_steps, step_ids) do
+    Messages.test_case(
+      test_case_id,
+      test_case.pickle_id,
+      Enum.map(test_steps, &test_step_envelope(recorder, &1, step_ids)),
+      recorder.run_started_id
+    )
+  end
+
+  defp planned_test_case(test_case, test_steps, step_ids) do
+    %{
+      steps: Enum.map(test_steps, &unrun(&1, step_ids)),
+      skippable:
+        Enum.map(test_case.before_hooks ++ test_case.pickle_test_steps, &unrun(&1, step_ids))
+    }
+  end
+
+  defp unrun(test_step, step_ids) do
+    {Map.fetch!(step_ids, test_step.position), never_ran_status(test_step)}
+  end
+
   defp test_step_envelope(recorder, %TestCase.HookStep{} = hook_step, step_ids) do
     %{
       id: Map.fetch!(step_ids, hook_step.position),
@@ -249,10 +271,9 @@ defmodule ExBdd.Messages.Recorder do
       id: Map.fetch!(step_ids, test_step.position),
       pickleStepId: test_step.pickle_step_id,
       stepDefinitionIds:
-        Enum.map(
-          matched_definitions(test_step.match),
-          &Map.fetch!(recorder.step_definition_ids, &1.position)
-        )
+        test_step.match
+        |> matched_definitions()
+        |> Enum.map(&Map.fetch!(recorder.step_definition_ids, &1.position))
     }
   end
 
@@ -266,7 +287,10 @@ defmodule ExBdd.Messages.Recorder do
   # and one that matches several AMBIGUOUS — even when it never ran because
   # the scenario stopped earlier. Other steps have no status of their own.
   defp never_ran_status(%TestCase.PickleTestStep{match: :undefined}), do: :undefined
-  defp never_ran_status(%TestCase.PickleTestStep{match: {:ambiguous, _}}), do: :ambiguous
+
+  defp never_ran_status(%TestCase.PickleTestStep{match: {:ambiguous, _definitions}}),
+    do: :ambiguous
+
   defp never_ran_status(_test_step), do: nil
 
   # Reports the attempt's steps that never ran, then emits testCaseFinished.
@@ -311,10 +335,10 @@ defmodule ExBdd.Messages.Recorder do
   # synthesis began, which is what it needs: synthesized steps are distinct.
   defp synthesize_step(recorder, case_started_id, step_id, tracking, status, now) do
     cond do
-      MapSet.member?(tracking.finished, step_id) ->
+      Map.has_key?(tracking.finished, step_id) ->
         recorder
 
-      MapSet.member?(tracking.started, step_id) ->
+      Map.has_key?(tracking.started, step_id) ->
         result = Messages.test_step_result(:unknown, 0)
         append(recorder, [Messages.test_step_finished(case_started_id, step_id, result, now)])
 
@@ -348,7 +372,7 @@ defmodule ExBdd.Messages.Recorder do
   defp track_step(recorder, case_started_id, key, step_id) do
     case recorder.attempts do
       %{^case_started_id => tracking} ->
-        tracking = Map.update!(tracking, key, &MapSet.put(&1, step_id))
+        tracking = Map.update!(tracking, key, &Map.put(&1, step_id, true))
         put_in(recorder.attempts[case_started_id], tracking)
 
       _closed_or_unknown ->

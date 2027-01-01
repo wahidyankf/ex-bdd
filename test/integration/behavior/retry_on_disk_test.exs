@@ -1,9 +1,9 @@
 defmodule ExBdd.Integration.RetryOnDiskTest do
   use ExUnit.Case, async: false
-  @moduletag :integration
 
   alias ExBdd.BehaviorCase
   alias ExBdd.OnDiskRun
+  @moduletag :integration
 
   # @scenario specs/behaviours/retry.feature: a flaky scenario eventually passes
   test "a flaky scenario eventually passes on disk" do

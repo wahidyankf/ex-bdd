@@ -9,7 +9,12 @@ defmodule ExBdd.Gherkin.Tables do
   # and Examples substitution both zip rows against the header, and
   # `Enum.zip/2` stops at the shorter list.
 
-  alias ExBdd.Gherkin.{Background, Examples, Feature, Rule, ScenarioOutline}
+  alias ExBdd.Gherkin.Background
+  alias ExBdd.Gherkin.Examples
+  alias ExBdd.Gherkin.Feature
+  alias ExBdd.Gherkin.ParseError
+  alias ExBdd.Gherkin.Rule
+  alias ExBdd.Gherkin.ScenarioOutline
 
   @doc false
   # Splits a table row into its cells: the text between consecutive `|`s,
@@ -77,7 +82,10 @@ defmodule ExBdd.Gherkin.Tables do
     end)
   end
 
-  defp validate_examples(%Examples{table_header: [_ | _] = header} = examples, source) do
+  defp validate_examples(
+         %Examples{table_header: [_first_cell | _more] = header} = examples,
+         source
+       ) do
     validate_rows(
       [header | examples.table_body],
       [examples.table_header_line | examples.table_body_lines],
@@ -87,29 +95,39 @@ defmodule ExBdd.Gherkin.Tables do
 
   defp validate_examples(_examples, _source), do: :ok
 
-  defp validate_rows([first | _] = rows, lines, source) do
+  defp validate_rows([first | _rest] = rows, lines, source) do
     expected = length(first)
 
-    rows
-    |> Enum.zip(lines)
-    |> Enum.find(fn {cells, _line} -> length(cells) != expected end)
-    |> case do
+    mismatch =
+      rows
+      |> Enum.zip(lines)
+      |> Enum.find(fn {cells, _line} -> length(cells) != expected end)
+
+    case mismatch do
       nil -> :ok
-      {cells, line} -> raise_cell_count!(expected, length(cells), line, source)
+      {cells, line} -> raise cell_count_error(expected, length(cells), line, source)
     end
   end
 
-  defp raise_cell_count!(expected, actual, line, source) do
-    raw = source |> String.split(~r/\r?\n/) |> Enum.at(line, "")
+  defp cell_count_error(expected, actual, line, source) do
+    raw =
+      source
+      |> String.split(~r/\r?\n/)
+      |> Enum.at(line, "")
+
     trimmed = String.trim_leading(raw)
 
-    raise ExBdd.Gherkin.ParseError,
+    ParseError.exception(
       message:
         "a table row with #{expected} #{cells_word(expected)} to match the first row, " <>
           "got #{actual}",
       line: line + 1,
       column: String.length(raw) - String.length(trimmed) + 1,
-      rest: trimmed |> String.trim_trailing() |> String.slice(0, 50)
+      rest:
+        trimmed
+        |> String.trim_trailing()
+        |> String.slice(0, 50)
+    )
   end
 
   defp cells_word(1), do: "cell"

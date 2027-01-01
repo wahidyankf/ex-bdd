@@ -371,8 +371,10 @@ defmodule ExBdd.CorpusFixtures do
   end
 
   defp do_run("a Markdown feature file") do
+    source = File.read!(ExBdd.MarkdownFixture.path())
+
     BehaviorCase.run_feature(
-      File.read!(ExBdd.MarkdownFixture.path()),
+      source,
       steps: [ExBdd.MarkdownFixture.Steps],
       file: BehaviorCase.unique_markdown_path()
     )
@@ -423,13 +425,13 @@ defmodule ExBdd.CorpusFixtures do
   Returns the run's counts. `:total` counts every test and `:excluded` the ones
   the filter left out. The previous filters are restored afterwards.
   """
-  @spec run_only([module()], String.t()) :: map()
+  @spec run_only([module()], atom()) :: map()
   def run_only(modules, tag) do
     config = ExUnit.configuration()
 
     try do
       ExUnit.configure(
-        include: [{String.to_atom(tag), true}],
+        include: [{tag, true}],
         exclude: [:test],
         colors: [enabled: false]
       )

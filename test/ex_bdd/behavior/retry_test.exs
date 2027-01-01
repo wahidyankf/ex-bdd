@@ -12,8 +12,7 @@ defmodule ExBdd.RetryTest do
   module-level counters.
   """
 
-  use ExBdd.BehaviorCase
-
+  use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
 
   defp with_retry_config(retries, fun) do
@@ -119,8 +118,7 @@ defmodule ExBdd.RetryTest do
   end
 
   describe "statuses that never retry" do
-    # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
-    # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried under a config limit
+    # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried
     test "undefined scenarios run exactly once (CCK retry-undefined)" do
       run =
         with_retry_config(2, fn ->
@@ -580,7 +578,9 @@ defmodule ExBdd.RetryTest do
       assert count(run.events, :before_hook) == 2
       assert count(run.events, :background_step) == 2
       assert count(run.events, :after_hook) == 2
-      assert [{:attempt, 1}, {:attempt, 2}] = Enum.filter(run.events, &match?({:attempt, _}, &1))
+
+      assert [{:attempt, 1}, {:attempt, 2}] =
+               Enum.filter(run.events, &match?({:attempt, _number}, &1))
     end
   end
 end
