@@ -223,6 +223,14 @@ defmodule ExBdd.ExpressionTest do
       assert {:match, [:utf8]} = Expression.match("use utf8 format", compiled)
     end
 
+    test "does not match a word that names no existing atom, and creates none" do
+      word = "never_named_in_any_module_8c1e"
+      compiled = Expression.compile("status is {atom}")
+
+      assert :no_match = Expression.match("status is " <> word, compiled)
+      assert_raise ArgumentError, fn -> String.to_existing_atom(word) end
+    end
+
     test "returns no_match when text doesn't match" do
       compiled = Expression.compile("status is {atom}")
 

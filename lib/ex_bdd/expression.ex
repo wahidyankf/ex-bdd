@@ -17,7 +17,8 @@ defmodule ExBdd.Expression do
   * `{int}` - Matches integers (42, -5) and converts to integer
   * `{float}` - Matches floating point numbers (3.14, -0.5) and converts to float
   * `{word}` - Matches a single word (no whitespace) and converts to string
-  * `{atom}` - Matches a word and converts to atom (pending -> :pending)
+  * `{atom}` - Matches a word that names an existing atom and converts to it (pending -> :pending). A word that names
+    no existing atom does not match.
 
   ## Advanced Features
 
@@ -189,14 +190,24 @@ defmodule ExBdd.Expression do
     utf8_string([{:not, ?\s}, {:not, ?\t}, {:not, ?\n}], min: 1)
   )
 
-  # {atom} - parses identifier characters. The text comes from the step, so the atom is created at run time.
-  # Creating that atom is this parameter type's documented behaviour (see the moduledoc above).
+  # {atom} - parses identifier characters and converts them only to an atom that already exists. Atoms are never
+  # garbage-collected, so creating one from step text would let a feature file exhaust the atom table. A word that names
+  # no existing atom fails to parse, and the step does not match.
   atom_chars = utf8_string([?a..?z, ?A..?Z, ?0..?9, ?_, ?@], min: 1)
 
   defparsec(
     :parse_atom_param,
-    map(atom_chars, {String, :to_atom, []})
+    post_traverse(atom_chars, {__MODULE__, :to_existing_atom, []})
   )
+
+  @doc false
+  @spec to_existing_atom(binary(), [String.t()], map(), term(), term()) ::
+          {binary(), [atom()], map()} | {:error, String.t()}
+  def to_existing_atom(rest, [name], context, _line, _offset) do
+    {rest, [String.to_existing_atom(name)], context}
+  rescue
+    ArgumentError -> {:error, "expected the name of an existing atom"}
+  end
 
   @doc false
   @spec to_integer(iodata()) :: integer()
