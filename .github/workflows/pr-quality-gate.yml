@@ -180,7 +180,9 @@ jobs:
         run: ./hippo run --class ephemeral --resource-tier standard --disk-path . -- mix run scripts/check_cck.exs
         env:
           MIX_ENV: test
-          GH_TOKEN: ${{ github.token }}
+          # The job's own read-only token (workflow permissions: contents read). The script reads it under this name,
+          # so no ambient GH_TOKEN or GITHUB_TOKEN reaches gh.
+          CCK_LOOKUP_TOKEN: ${{ github.token }}
 
   # The unit test run, on its own job so that a failure names it. It runs the same pinned toolchain.
   mix-test:

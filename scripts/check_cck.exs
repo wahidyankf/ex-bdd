@@ -5,8 +5,12 @@ revision = List.first(System.argv()) || manifest["revision"]
 ExBdd.CckFixtures.assert_local()
 endpoint = "repos/#{manifest["repository"]}/git/trees/#{revision}?recursive=1"
 
-# The lookup reads a public tree, so no token reaches the gh child process.
-gh_env = %{"GH_TOKEN" => nil, "GITHUB_TOKEN" => nil}
+# gh refuses every call without a credential, even for a public tree. CI passes only its own read-only job token,
+# as CCK_LOOKUP_TOKEN. Ambient GH_TOKEN and GITHUB_TOKEN never reach the gh child process, so the lookup cannot run
+# under a wider personal credential left in the environment.
+lookup_token = System.get_env("CCK_LOOKUP_TOKEN", "")
+gh_token = if lookup_token == "", do: nil, else: lookup_token
+gh_env = %{"GH_TOKEN" => gh_token, "GITHUB_TOKEN" => nil}
 
 case System.cmd("gh", ["api", endpoint], stderr_to_stdout: true, env: gh_env) do
   {json, 0} ->
