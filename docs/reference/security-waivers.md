@@ -37,4 +37,5 @@ own, with its own audit run.
 
 ## Mix dependencies
 
-No Mix dependency is overridden. Each version is pinned exactly in `mix.exs`; see the [stack](stack.md#elixir) page.
+No Mix dependency is overridden. Development and test versions are pinned exactly in `mix.exs`. The runtime ranges are a
+recorded exception; see the [stack](stack.md#elixir) page.

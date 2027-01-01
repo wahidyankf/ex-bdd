@@ -61,13 +61,14 @@ defmodule ExBdd.MixProject do
   defp elixirc_paths(:test), do: ["lib", "test/support"]
   defp elixirc_paths(_env), do: ["lib"]
 
-  # Run "mix help deps" to learn about dependencies. Every version is pinned exactly; the lock file records the
-  # same versions, so an update is always a deliberate edit here.
+  # Run "mix help deps" to learn about dependencies. Development and test dependencies are pinned exactly; the lock file
+  # records the same versions, so an update is always a deliberate edit here. The two runtime dependencies are ranges,
+  # a recorded exception (see docs/reference/stack.md#elixir), so a consumer can resolve a compatible version.
   @spec deps() :: [tuple()]
   defp deps do
     [
-      {:nimble_parsec, "== 1.4.2"},
-      {:igniter, "== 0.8.4", optional: true},
+      {:nimble_parsec, "~> 1.4"},
+      {:igniter, "~> 0.8.3", optional: true},
       {:ex_doc, "== 0.40.4", only: :dev, runtime: false},
       {:credo, "== 1.7.19", only: [:dev, :test], runtime: false},
       {:mix_test_watch, "== 1.4.0", only: [:dev, :test], runtime: false},
