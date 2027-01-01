@@ -11,7 +11,7 @@
    `git worktree add <dir> main` (then `git pull --ff-only` in it) gives a clean one without disturbing that work:
 
    ```sh
-   ./scripts/release.sh <version> --check
+   node scripts/release.mjs <version> --check
    ```
 
 `--check` runs all release validation without publishing, creating tags, or pushing. It requires network access for the
@@ -22,7 +22,7 @@ accidentally placed under packaged directories too.
 ## Publish
 
 ```sh
-./scripts/release.sh <version>
+node scripts/release.mjs <version>
 ```
 
 Run this in an interactive terminal: `mix hex.publish` asks for confirmation (and may ask for your Hex password), so the
@@ -62,12 +62,13 @@ runs `mix validate`. The `elixir-entries` job, on Elixir 1.20.5 / OTP 29.2, also
 GitHub. Upstream drift (`scripts/check_cck.exs main`) remains an explicit maintenance check, not a release gate against
 a moving target. Performance benchmarks remain opt-in.
 
-Run `bash scripts/test_release.sh` (the `release-tests` gate) to exercise release failures and successful ordering with
-temporary Git repositories and mocked Mix/push commands. It never publishes a package or contacts a remote service.
+Run `node --test scripts/release.test.mjs` (the `release-tests` gate) to exercise release failures and successful
+ordering with temporary Git repositories and mocked Mix/push commands. It never publishes a package or contacts a remote
+service.
 
 A released version never moves: never move or replace a release tag or package, and fix a bad release with a new
 version. The package manifest (`files`, `licenses`, `links`) and the HexDocs extras stay true to what `mix hex.build`
-produces, which the `hex-package` gate (`scripts/check-package.sh`) checks.
+produces, which the `hex-package` gate (`scripts/check-package.mjs`) checks.
 
 ## Version numbering
 

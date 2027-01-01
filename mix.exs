@@ -159,7 +159,7 @@ defmodule ExBdd.MixProject do
         "credo --strict",
         "deps.unlock --check-unused",
         "test --cover --exclude integration",
-        "cmd bash scripts/test_release.sh",
+        "cmd node --test scripts/release.test.mjs",
         "cmd env MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors"
       ]
     ]

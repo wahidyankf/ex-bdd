@@ -199,6 +199,7 @@ surfaces, scope, command, and test location, and the live checks. `./rhino gate 
 | `shfmt`                  | pr, main | every tracked shell file, against shfmt's formatting                     |
 | `shell-lint-tests`       | pr, main | the shell lint's own tests                                               |
 | `wrapper-tests`          | pr, main | the pinned HIPPO and RHINO wrappers, with fake stat and digest tools     |
+| `script-coverage`        | pr, main | every production script under scripts/, at 99% under its tests           |
 | `semgrep`                | pr, main | the whole tree, against the local Semgrep rules                          |
 | `semgrep-tests`          | pr, main | the local Semgrep rules, against their fixtures                          |
 | `pip-audit`              | pr, main | the locked Python tooling, against advisories                            |

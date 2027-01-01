@@ -1,7 +1,13 @@
 // Tests for the shell lint gates: the pinned version, the fail-closed listing, the shell-file rule, and the lint arguments.
 // Stubbed commands reach the failure paths a healthy toolchain never hits.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -11,8 +17,10 @@ import {
   pinnedVersion,
   runShellLint,
 } from "./shell-lint.mjs";
+import { captureSync } from "./process.mjs";
 
 const EXIT_OK = 0;
+const EXECUTABLE_MODE = 0o755;
 const EXIT_NOT_FOUND = 127;
 const EXIT_GIT_FAILED = 128;
 
@@ -146,6 +154,18 @@ await describe("the shell-file rule", async () => {
     } finally {
       rmSync(root, { force: true, recursive: true });
     }
+  });
+});
+
+await describe("the shell-file rule at its edges", async () => {
+  await test("a shebang without a newline counts, and a directory never does", (context) => {
+    const root = fixtureRoot();
+    context.after(() => {
+      rmSync(root, { force: true, recursive: true });
+    });
+    writeTree(root, { hook: "#!/bin/sh", "lib.sh/note": "text" });
+    assert.equal(isShellFile(root, "hook"), true);
+    assert.equal(isShellFile(root, "lib.sh"), false);
   });
 });
 
@@ -314,4 +334,73 @@ await describe("the shell lint gate", async () => {
       rmSync(root, { force: true, recursive: true });
     }
   });
+});
+
+/**
+ * A fixture root that is a Git repository tracking one clean shell file, removed after the test.
+ * @param {import("node:test").TestContext} context
+ * @returns {string}
+ */
+function checkout(context) {
+  const root = fixtureRoot();
+  context.after(() => {
+    rmSync(root, { force: true, recursive: true });
+  });
+  writeTree(root, { "run.sh": "#!/bin/sh\necho a\n" });
+  captureSync("git", ["init", "-q", root]);
+  captureSync("git", ["-C", root, "add", "run.sh"]);
+  return root;
+}
+
+await describe("the real commands", async () => {
+  const repository = path.resolve(import.meta.dirname, "..", "..");
+
+  await test("a tool that is not on PATH fails with 127 and says so", (context) => {
+    const root = checkout(context);
+    const err = context.mock.method(process.stderr, "write", () => true);
+    const status = runShellLint({
+      env: { PATH: root },
+      root,
+      tool: "shellcheck",
+    });
+    err.mock.restore();
+    assert.equal(status, EXIT_NOT_FOUND);
+    assert.match(String(err.mock.calls[0]?.arguments[0]), /^shellcheck: /u);
+  });
+
+  await test("a lint that a signal ends fails the gate, and a clean one passes", (context) => {
+    const root = checkout(context);
+    const stub = path.join(root, "bin", "shfmt");
+    writeTree(root, {
+      "bin/shfmt": `#!/bin/sh
+[ "$1" = --version ] && { echo v3.14.1; exit 0; }
+exit "\${STUB_STATUS:-0}"
+`,
+    });
+    chmodSync(stub, EXECUTABLE_MODE);
+    const env = {
+      ...process.env,
+      PATH: `${path.dirname(stub)}${path.delimiter}${process.env.PATH}`,
+    };
+    const out = context.mock.method(process.stdout, "write", () => true);
+    const passed = runShellLint({ env, root, tool: "shfmt" });
+    out.mock.restore();
+    assert.equal(passed, EXIT_OK);
+    writeTree(root, {
+      "bin/shfmt":
+        '#!/bin/sh\n[ "$1" = --version ] && { echo v3.14.1; exit 0; }\nkill -9 $$\n',
+    });
+    assert.equal(runShellLint({ env, root, tool: "shfmt" }), EXIT_UNUSABLE);
+  });
+
+  await Promise.all(
+    ["shellcheck", "shfmt"].map((tool) =>
+      test(`the ${tool} entry passes over this checkout`, () => {
+        const run = captureSync(process.execPath, [
+          path.join(repository, `scripts/check-${tool}.mjs`),
+        ]);
+        assert.equal(run.status, 0, run.stdout + run.stderr);
+      }),
+    ),
+  );
 });

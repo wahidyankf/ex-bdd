@@ -39,7 +39,8 @@ Module status, as Conformance Record requires:
 - **003 Pull-Request Scope: adopted.** One Elixir project; every check runs at global scope (C7).
 - **004 Test Levels and Targets: adapted, open.** C12, C14, and C18 are open. C21 holds.
 - **005 Behaviour Corpus: adopted.** C13 holds.
-- **006 Coverage Floor: adopted.** C15 holds: `mix test --cover` enforces the 99% floor in `mix.exs`.
+- **006 Coverage Floor: adopted.** C15 holds: `mix test --cover` enforces the 99% floor in `mix.exs`, and
+  `script-coverage` holds each production script under `scripts/` to the same floor.
 - **007 Conformance Record: adopted.** C16, C19, C20, C22, C23, and C24 hold.
 
 | Rule | Status         | Reason                                                                                       |
