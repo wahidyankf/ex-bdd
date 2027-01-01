@@ -303,7 +303,8 @@ jobs:
   # The Elixir and OTP matrix is a compatibility job outside the registry. Each pair
   # runs only `mix validate`, a mix alias that repeats the format, credo, compile, and
   # test commands and adds hex audit, unused-dependency, release-script, and package
-  # build checks. The 1.20.5 and 29.2 pair matches .mise.toml.
+  # build checks. The 1.20.5 and 29.2 pair matches .mise.toml. Every pin is an exact patch release, at least seven days
+  # old when pinned; docs/reference/stack.md lists them.
   elixir:
     name: Elixir ${{ matrix.elixir }} / OTP ${{ matrix.otp }}
     if: github.event_name == 'pull_request'
@@ -317,11 +318,11 @@ jobs:
       matrix:
         include:
           - elixir: "1.18.0"
-            otp: "26"
-          - elixir: "1.19"
-            otp: "28"
+            otp: "26.2.5.21"
+          - elixir: "1.19.7"
+            otp: "28.5.0.11"
           - elixir: "1.20.5"
-            otp: "28"
+            otp: "28.5.0.11"
           - elixir: "1.20.5"
             otp: "29.2"
     steps:

@@ -88,8 +88,8 @@ leaves open are recorded here.
   and run under `mix test`.
 - **Toolchain pins.** `.mise.toml` pins Erlang 29.2, Elixir 1.20.5-otp-29, Node 24.24.0, pnpm 12.29.0, Python 3.14.11,
   uv 0.13.15, ShellCheck 0.11.0, and shfmt 3.14.1. `mix.exs` declares the `~> 1.18` Elixir floor. The pull-request
-  matrix tests Elixir 1.18.0 on OTP 26, 1.19 on OTP 28, 1.20.5 on OTP 28, and 1.20.5 on OTP 29.2; the 1.20.5 and 29.2
-  pair matches `.mise.toml`.
+  matrix tests exact patch pairs: Elixir 1.18.0 on OTP 26.2.5.21, 1.19.7 on OTP 28.5.0.11, 1.20.5 on OTP 28.5.0.11, and
+  1.20.5 on OTP 29.2. The 1.20.5 and 29.2 pair matches `.mise.toml`.
 
 - **Console notices.** `ExBdd.Notice` writes the skipped-scenario and retry notices with `IO.write/1`. Credo's
   `Refactor.IoPuts` reports every `IO.puts/1` call, and these notices are the library's intended user-facing output, not

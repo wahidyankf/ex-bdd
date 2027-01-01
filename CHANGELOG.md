@@ -10,8 +10,8 @@
 
 ### Changed
 
-- The Elixir toolchain pin moves to 1.20.5 on OTP 29.2. The pull-request matrix tests 1.18.0 on OTP 26, 1.19 on OTP 28,
-  1.20.5 on OTP 28, and 1.20.5 on OTP 29.2.
+- The Elixir toolchain pin moves to 1.20.5 on OTP 29.2. The pull-request matrix tests exact patch pairs: 1.18.0 on OTP
+  26.2.5.21, 1.19.7 on OTP 28.5.0.11, 1.20.5 on OTP 28.5.0.11, and 1.20.5 on OTP 29.2.
 - Dialyzer is no longer deferred: `mix dialyzer` runs as a gate, and `test:quick` runs it through `typecheck`.
 - The npm retirement step runs as the Node script `scripts/retire-ci-node-npm.mjs`.
 

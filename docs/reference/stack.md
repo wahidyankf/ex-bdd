@@ -7,8 +7,9 @@ this page repeats them so a reader can compare them in one place.
 
 - Erlang/OTP 29.2 and Elixir 1.20.5 on OTP 29, pinned in `.mise.toml`. `mix.exs` declares `elixir: "~> 1.18"`, the
   supported floor.
-- The pull-request matrix covers Elixir 1.18.0 on OTP 26, Elixir 1.19 on OTP 28, Elixir 1.20.5 on OTP 28, and Elixir
-  1.20.5 on OTP 29.2, the pair that matches `.mise.toml`.
+- The pull-request matrix covers exact patch pairs: Elixir 1.18.0 on OTP 26.2.5.21, Elixir 1.19.7 on OTP 28.5.0.11,
+  Elixir 1.20.5 on OTP 28.5.0.11, and Elixir 1.20.5 on OTP 29.2, the pair that matches `.mise.toml`. Each pin was a
+  release at least seven days old when it was set.
 - Hex dependencies are pinned exactly in `mix.exs`, and `mix.lock` records the same versions.
   - Runtime, visible to consumers: `nimble_parsec` 1.4.2, and `igniter` 0.8.4 as an optional dependency.
   - Development and test only: `ex_doc` 0.40.4, `credo` 1.7.19, `mix_test_watch` 1.4.0, `dialyxir` 1.4.9, `mix_audit`

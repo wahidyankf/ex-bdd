@@ -55,8 +55,8 @@ The command writes build outputs but does not modify source or the lockfile. `mi
 development workflow: compile, format source, run strict Credo, remove unused lockfile entries, and run tests. Use it to
 clean up automatically, then run `mix validate` for the complete CI/release checks.
 
-CI tests Elixir 1.18.0 / OTP 26 (the declared minimum), Elixir 1.19 / OTP 28, and Elixir 1.20.5 / OTP 28 and 29.2. These
-follow the upstream
+CI tests Elixir 1.18.0 / OTP 26.2.5.21 (the declared minimum), Elixir 1.19.7 / OTP 28.5.0.11, Elixir 1.20.5 / OTP
+28.5.0.11, and Elixir 1.20.5 / OTP 29.2. These follow the upstream
 [Elixir/OTP compatibility table](https://elixir.hexdocs.pm/main/compatibility-and-deprecations.html). Every matrix entry
 runs `mix validate`. The `elixir-entries` job, on Elixir 1.20.5 / OTP 29.2, also verifies pinned CCK provenance against
 GitHub. Upstream drift (`scripts/check_cck.exs main`) remains an explicit maintenance check, not a release gate against
