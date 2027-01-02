@@ -2,18 +2,12 @@
 // a value that every clone still carries. Each commit contributes only the lines it added.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import {
-  eachInTurn,
-  run,
-  scanError,
-  utf8NameOf,
-} from "./public-safety-scan.mjs";
+import { eachInTurn, run, scanError } from "./public-safety-scan.mjs";
 import {
   addedLines,
   bytesOf,
   isCommitId,
   nulList,
-  nulRecords,
 } from "./public-safety-text.mjs";
 
 const SHORT_COMMIT_LENGTH = 12;
@@ -97,50 +91,42 @@ async function diffFor(scope, id, emptyTree) {
 }
 
 /**
- * The content of the blob a commit holds at a path. A path that is not UTF-8 has no name a program can be given, so its
- * object is found in the commit's tree.
+ * Runs Git with arguments that are byte strings. A path need not be UTF-8, which the arguments of a Node.js child
+ * cannot carry, so `xargs` reads them from its input and gives Git their exact bytes.
+ * @param {import("./public-safety-scan.mjs").Scope} scope
+ * @param {readonly string[]} args - byte strings
+ * @returns {Promise<import("./process.mjs").Captured>}
+ */
+function gitWithBytes(scope, args) {
+  return run(scope, "xargs", ["-0", "git"], {
+    input: args.map((arg) => `${arg}\0`).join(""),
+  });
+}
+
+/**
+ * The content of the blob a commit holds at a path.
  * @param {import("./public-safety-scan.mjs").Scope} scope
  * @param {string} id
  * @param {string} name - a byte string
  * @returns {Promise<string>} a byte string
  */
 async function blobOf(scope, id, name) {
-  const refusal = "cannot read a binary addition";
-  let object = `${id}:${utf8NameOf(name)}`;
-  if (utf8NameOf(name) === null) {
-    // A tree entry is "<mode> <type> <object>", a tab, and the path.
-    const tree = await gitText(scope, ["ls-tree", "-z", "-r", id], refusal);
-    const entry = nulRecords(tree).find((record) =>
-      record.endsWith(`\t${name}`),
-    );
-    object = String(entry)
-      .split("\t", 1)
-      .join("")
-      .split(" ")
-      .slice(-1)
-      .join("");
-  }
-  const blob = await run(scope, "git", ["cat-file", "blob", object]);
+  const blob = await gitWithBytes(scope, ["cat-file", "blob", `${id}:${name}`]);
   if (blob.status !== 0) {
-    scanError(refusal);
+    scanError("cannot read a binary addition");
   }
   return blob.stdout;
 }
 
 /**
- * What a change adds: the lines its diff adds, or the whole blob for a binary change or a name that is not UTF-8.
+ * What a change adds: the lines its diff adds, or the whole blob for a binary change.
  * @param {import("./public-safety-scan.mjs").Scope} scope
  * @param {Commit} commit
  * @param {Change} change
  * @returns {Promise<string>} a byte string
  */
 async function contentOf(scope, { id, diffArgs }, { old, next }) {
-  const from = utf8NameOf(old);
-  const to = utf8NameOf(next);
-  if (from === null || to === null) {
-    return blobOf(scope, id, next);
-  }
-  const diff = await run(scope, "git", [
+  const diff = await gitWithBytes(scope, [
     ...diffArgs,
     "-M",
     "-U0",
@@ -148,8 +134,8 @@ async function contentOf(scope, { id, diffArgs }, { old, next }) {
     "--no-ext-diff",
     "--no-textconv",
     "--",
-    `:(literal)${from}`,
-    `:(literal)${to}`,
+    `:(literal)${old}`,
+    `:(literal)${next}`,
   ]);
   if (diff.status !== 0) {
     scanError("cannot read a commit's additions");

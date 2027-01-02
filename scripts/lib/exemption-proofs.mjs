@@ -3,9 +3,9 @@
 //   # Exemption(<level>): <reason>; alternative-proof: <test file>::<test name>
 // The named file must be a tracked test file that declares that test. Every e2e reason must be a row of the reason
 // table. The check fails closed when it cannot list or read its input.
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { captureSync } from "./process.mjs";
 
 const EXIT_FINDINGS = 1;
 const REASON_TABLE = "specs/e2e-exemption-reasons.tsv";
@@ -58,10 +58,7 @@ function readText(root, name) {
  * @returns {string[] | null}
  */
 function trackedFiles(root, env) {
-  const listing = spawnSync("git", ["-C", root, "ls-files", "-z"], {
-    encoding: "utf8",
-    env,
-  });
+  const listing = captureSync("git", ["-C", root, "ls-files", "-z"], { env });
   if (listing.status !== 0) {
     return null;
   }

@@ -15,6 +15,9 @@ import { runExemptionProofs } from "./exemption-proofs.mjs";
 
 const EXIT_OK = 0;
 const EXIT_FINDINGS = 1;
+// The buffer a child process has by default, and a name long enough that some thousands of them overfill it.
+const ONE_MEBIBYTE = 1_048_576;
+const LONG_PART = 190;
 const ENTRY = path.join(
   import.meta.dirname,
   "..",
@@ -59,17 +62,21 @@ function cleanEnv() {
 }
 
 /**
- * Runs git in a fixture.
+ * Runs git in a fixture and returns its output.
  * @param {string} root
  * @param {string[]} args
+ * @param {string} [input]
+ * @returns {string}
  */
-function git(root, args) {
+function git(root, args, input = "") {
   const result = spawnSync("git", args, {
     cwd: root,
     encoding: "utf8",
     env: cleanEnv(),
+    input,
   });
   assert.equal(result.status, EXIT_OK, result.stderr);
+  return result.stdout;
 }
 
 /**
@@ -151,6 +158,24 @@ await describe("a passing corpus", async () => {
     const run = gate(repository(context, VALID));
     assert.equal(run.status, EXIT_OK, run.err);
     assert.match(run.out, /1 exemption in 1 feature file/u);
+  });
+
+  await test("a tracked list over one mebibyte is read whole", (context) => {
+    const root = repository(context, VALID);
+    const blob = git(root, ["hash-object", "-w", "--stdin"]).trim();
+    // Index entries only: 6000 names of some 200 bytes each need no file.
+    const names = Array.from(
+      { length: 6000 },
+      (_, index) => `filler/${"n".repeat(LONG_PART)}-${index}`,
+    );
+    assert.ok(names.join("\0").length > ONE_MEBIBYTE);
+    git(
+      root,
+      ["update-index", "-z", "--index-info"],
+      names.map((name) => `100644 ${blob}\t${name}\0`).join(""),
+    );
+    const run = gate(root);
+    assert.equal(run.status, EXIT_OK, run.err);
   });
 
   await test("a Markdown feature carries backticked tags", (context) => {

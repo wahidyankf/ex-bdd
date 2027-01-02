@@ -132,8 +132,8 @@ export async function run(scope, command, args, options = {}) {
 }
 
 /**
- * The operating-system name of a byte string, or null when its bytes are not UTF-8. A name that is not UTF-8 has no
- * form a program can be given, so the scan reads it by its bytes instead.
+ * The operating-system name of a byte string, or null when its bytes are not UTF-8. Node.js cannot give such a name to
+ * a program as an argument, so a caller passes its bytes another way.
  * @param {string} bytes
  * @returns {string | null}
  */

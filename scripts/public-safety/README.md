@@ -22,6 +22,8 @@ runs `git`.
 RHINO_GATE_SURFACE=<commit-msg|pre-commit|pre-push|pull-request|main> node scripts/check-public-safety.mjs
 ```
 
+The gate runs `git` from `PATH`, through `xargs -0` for path-limited diffs and blob reads.
+
 The surface arrives in the environment and nowhere else. A missing or unknown value is a protocol failure, not a
 default. A gate that infers its own surface will eventually infer a weaker one, and that is exactly the case where
 inferring is expensive.

@@ -189,6 +189,142 @@ defmodule Tools.Credo.HermeticUnitTestTest do
     end
   end
 
+  describe "resolves an alias only in its lexical scope" do
+    @coordinator "alias ExBdd.RunCoordinator"
+    @other "alias MyApp.RunCoordinator"
+
+    for {order, first, second, line} <- [
+          {"before", @coordinator, @other, 3},
+          {"after", @other, @coordinator, 8}
+        ] do
+      test "in the module that declares it, with the coordinator alias #{order} the other" do
+        source = """
+        defmodule ATest do
+          #{unquote(first)}
+          def a, do: RunCoordinator.ensure_started()
+        end
+
+        defmodule BTest do
+          #{unquote(second)}
+          def b, do: RunCoordinator.ensure_started()
+        end
+        """
+
+        assert [{unquote(line), "ExBdd.RunCoordinator.ensure_started"}] = violations(source)
+      end
+    end
+
+    test "after its declaration, not before it" do
+      source = """
+      RunCoordinator.ensure_started()
+      alias ExBdd.RunCoordinator
+      RunCoordinator.ensure_started()
+      """
+
+      assert [{3, "ExBdd.RunCoordinator.ensure_started"}] = violations(source)
+    end
+
+    test "inside the module around it, nested modules included" do
+      source = """
+      defmodule ATest do
+        alias ExBdd.RunCoordinator
+
+        defmodule Hooks do
+          def reset, do: RunCoordinator.ensure_started()
+        end
+      end
+
+      RunCoordinator.ensure_started()
+      """
+
+      assert [{5, "ExBdd.RunCoordinator.ensure_started"}] = violations(source)
+    end
+
+    for {scope, source, line} <- [
+          {"function",
+           """
+           def a do
+             alias ExBdd.RunCoordinator
+             RunCoordinator.ensure_started()
+           end
+
+           def b, do: RunCoordinator.ensure_started()
+           """, 3},
+          {"do block",
+           """
+           if ready? do
+             alias ExBdd.RunCoordinator
+             RunCoordinator.ensure_started()
+           else
+             RunCoordinator.ensure_started()
+           end
+           """, 3},
+          {"clause",
+           """
+           case x do
+             :a ->
+               alias ExBdd.RunCoordinator
+               RunCoordinator.ensure_started()
+
+             :b ->
+               RunCoordinator.ensure_started()
+           end
+           """, 4}
+        ] do
+      test "and not beyond its #{scope}" do
+        assert [{unquote(line), "ExBdd.RunCoordinator.ensure_started"}] =
+                 violations(unquote(source))
+      end
+    end
+
+    test "when the alias in a module body names what the module uses" do
+      source = """
+      defmodule ATest do
+        alias ExBdd.BehaviorCase, as: Case
+        use Case
+
+        ExBdd.RunCoordinator.ensure_started()
+      end
+      """
+
+      assert [] = violations(source)
+    end
+  end
+
+  describe "resolves an alias declared through another alias" do
+    for {name, source} <- [
+          {"a single alias", "alias B.RunCoordinator\nRunCoordinator.ensure_started()"},
+          {"a renamed alias", "alias B.RunCoordinator, as: Run\nRun.ensure_started()"},
+          {"a grouped alias", "alias B.{Notice, RunCoordinator}\nRunCoordinator.ensure_started()"}
+        ] do
+      test "in #{name}" do
+        source = "alias ExBdd, as: B\n" <> unquote(source)
+
+        assert [{3, "ExBdd.RunCoordinator.ensure_started"}] = violations(source)
+      end
+    end
+
+    for {name, declaration} <- [
+          {"a single alias", "alias B.BehaviorCase"},
+          {"a renamed alias", "alias B.BehaviorCase, as: BehaviorCase"},
+          {"a grouped alias", "alias B.{BehaviorCase}"}
+        ] do
+      test "when a module uses an isolating module reached through #{name}" do
+        source = """
+        defmodule ATest do
+          alias ExBdd, as: B
+          #{unquote(declaration)}
+          use BehaviorCase
+
+          ExBdd.RunCoordinator.ensure_started()
+        end
+        """
+
+        assert [] = violations(source)
+      end
+    end
+  end
+
   describe "leaves pure calls alone" do
     for call <- [
           "Enum.map([1], &(&1 + 1))",

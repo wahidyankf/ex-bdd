@@ -46,7 +46,8 @@ defmodule Tools.Credo.HermeticUnitTest do
   # The pure core: the line and the called API (module and function, never its arguments) of each impure call in an AST.
   @spec violations(Macro.t()) :: [{pos_integer() | nil, String.t()}]
   def violations(ast) do
-    initial = %{aliases: Aliases.collect(ast), isolated: [false], found: []}
+    # `aliases` holds the names in scope at the node being walked, and `outer` those of each scope around it.
+    initial = %{aliases: %{}, outer: [], isolated: [false], found: []}
     {_ast, walk} = Macro.traverse(ast, initial, &enter/2, &leave/2)
     Enum.reverse(walk.found)
   end
@@ -56,6 +57,14 @@ defmodule Tools.Credo.HermeticUnitTest do
   def message(trigger) do
     "Unit tests must not call #{trigger}. Inject the dependency, or move the test to test/integration/."
   end
+
+  # An alias is lexical: it ends with the block or the clause that declares it. A `do` block is a module body, a
+  # function body, or the body of a construct such as `if`; `->` starts a clause.
+  @blocks [:do, :else, :after, :rescue, :catch]
+
+  defguardp is_scope(node)
+            when (is_tuple(node) and tuple_size(node) == 2 and elem(node, 0) in @blocks) or
+                   (is_tuple(node) and tuple_size(node) == 3 and elem(node, 0) == :->)
 
   # Each module is either isolated (it has its own run coordinator) or inherits that from the module around it.
   defp enter({:defmodule, _meta, _args} = ast, %{isolated: [outer | _rest]} = walk) do
@@ -71,12 +80,19 @@ defmodule Tools.Credo.HermeticUnitTest do
     end
   end
 
+  defp enter(scope, walk) when is_scope(scope),
+    do: {scope, %{walk | outer: [walk.aliases | walk.outer]}}
+
   defp enter(ast, walk), do: {ast, walk}
 
   defp leave({:defmodule, _meta, _args} = ast, %{isolated: [_inner | outer]} = walk),
     do: {ast, %{walk | isolated: outer}}
 
-  defp leave(ast, walk), do: {ast, walk}
+  defp leave(scope, %{outer: [aliases | outer]} = walk) when is_scope(scope),
+    do: {scope, %{walk | aliases: aliases, outer: outer}}
+
+  # Any other node is an alias declaration, which applies from here on, or declares nothing.
+  defp leave(ast, walk), do: {ast, %{walk | aliases: Aliases.declare(walk.aliases, ast)}}
 
   # A module is matched both as written and with the file's aliases expanded.
   defp banned_name(module_ast, function, args, %{isolated: [isolated? | _rest]} = walk) do
@@ -109,14 +125,12 @@ defmodule Tools.Credo.HermeticUnitTest.Aliases do
   # The modules that give a test module its own run coordinator.
   @isolating [[:ExBdd, :BehaviorCase], [:ExBdd, :BehaviorCase, :IsolatedCoordinator]]
 
-  @typedoc "Each alias name in a file with the parts of the module it stands for."
+  @typedoc "Each alias name in scope with the parts of the module it stands for."
   @type t :: %{atom() => [atom()]}
 
-  @spec collect(Macro.t()) :: t()
-  def collect(ast) do
-    {_ast, aliases} = Macro.prewalk(ast, %{}, &{&1, Map.merge(&2, declared(&1))})
-    aliases
-  end
+  # The aliases in scope after a node: those before it, and any it declares.
+  @spec declare(t(), Macro.t()) :: t()
+  def declare(aliases, ast), do: Map.merge(aliases, declared(ast, aliases))
 
   @spec expand(Macro.t(), t()) :: Macro.t()
   def expand({:__aliases__, meta, [head | rest]}, aliases) when is_atom(head),
@@ -124,18 +138,24 @@ defmodule Tools.Credo.HermeticUnitTest.Aliases do
 
   def expand(ast, _aliases), do: ast
 
-  # Whether the module's own body uses one of the isolating modules.
+  # Whether the module's own body uses one of the isolating modules, under the aliases in scope at that `use`.
   @spec isolated?(Macro.t(), t()) :: boolean()
   def isolated?({:defmodule, _meta, [_name, [do: body]]}, aliases) do
     body
     |> statements()
-    |> Enum.any?(&isolating_use?(&1, aliases))
+    |> any_isolating_use?(aliases)
   end
 
   def isolated?(_ast, _aliases), do: false
 
   defp statements({:__block__, _meta, statements}), do: statements
   defp statements(statement), do: [statement]
+
+  defp any_isolating_use?([], _aliases), do: false
+
+  defp any_isolating_use?([statement | rest], aliases),
+    do:
+      isolating_use?(statement, aliases) or any_isolating_use?(rest, declare(aliases, statement))
 
   defp isolating_use?({:use, _meta, [{:__aliases__, _used_meta, _parts} = used | _opts]}, aliases) do
     {:__aliases__, _expanded_meta, parts} = expand(used, aliases)
@@ -144,26 +164,37 @@ defmodule Tools.Credo.HermeticUnitTest.Aliases do
 
   defp isolating_use?(_statement, _aliases), do: false
 
-  # `alias A.B`, `alias A.B, as: C`, and `alias A.{B, C}`.
-  defp declared({:alias, _meta, [{:__aliases__, _name_meta, parts}]}),
-    do: %{List.last(parts) => parts}
+  # `alias A.B`, `alias A.B, as: C`, and `alias A.{B, C}`. A target may itself start with an alias already in scope.
+  defp declared({:alias, _meta, [{:__aliases__, _name_meta, _parts} = target]}, aliases) do
+    parts = expanded_parts(target, aliases)
+    %{List.last(parts) => parts}
+  end
 
   defp declared(
          {:alias, _meta,
-          [{:__aliases__, _name_meta, parts}, [as: {:__aliases__, _as_meta, [name]}]]}
+          [{:__aliases__, _name_meta, _parts} = target, [as: {:__aliases__, _as_meta, [name]}]]},
+         aliases
        ),
-       do: %{name => parts}
+       do: %{name => expanded_parts(target, aliases)}
 
   defp declared(
          {:alias, _meta,
-          [{{:., _dot_meta, [{:__aliases__, _base_meta, base}, :{}]}, _group_meta, children}]}
+          [{{:., _dot_meta, [{:__aliases__, _base_meta, _base} = target, :{}]}, _group, children}]},
+         aliases
        ) do
+    base = expanded_parts(target, aliases)
+
     Map.new(children, fn {:__aliases__, _child_meta, parts} ->
       {List.last(parts), base ++ parts}
     end)
   end
 
-  defp declared(_ast), do: %{}
+  defp declared(_ast, _aliases), do: %{}
+
+  defp expanded_parts(target, aliases) do
+    {:__aliases__, _meta, parts} = expand(target, aliases)
+    parts
+  end
 end
 
 defmodule Tools.Credo.HermeticUnitTest.Banned do

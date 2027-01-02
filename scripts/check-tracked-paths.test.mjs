@@ -2,6 +2,7 @@
 // is refused, whether it is staged or already committed, as a pull-request checkout has it. Each case runs in a fixture
 // repository it creates and removes; the checkout under test is never written.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -235,6 +236,27 @@ await test("tracked example templates are allowed, at the root and beside a cons
     "repo-config.local.example.yml",
     "hippo.local.json.example",
   ]);
+  allows();
+});
+
+// The name is put in the index directly, so no file system has to hold bytes that are not UTF-8.
+await test("a tracked example template under a directory that is not UTF-8 is allowed", () => {
+  reset();
+  const notUtf8 = 255;
+  const entry = Buffer.concat([
+    Buffer.from(
+      `100644 ${captureSync("git", ["rev-parse", "HEAD:README.md"], { cwd: fixture, env: isolatedEnv() }).stdout.trim()}\tapps/web-`,
+    ),
+    Buffer.from([notUtf8]),
+    Buffer.from("/.env.example\0"),
+  ]);
+  const fed = spawnSync("git", ["update-index", "-z", "--index-info"], {
+    cwd: fixture,
+    env: isolatedEnv(),
+    input: entry,
+  });
+  assert.equal(fed.status, 0, String(fed.stderr));
+  git(["commit", "-q", "-m", "template"]);
   allows();
 });
 

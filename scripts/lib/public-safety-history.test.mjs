@@ -1,6 +1,7 @@
 // A pushed range is screened commit by commit: a value one commit adds and the next deletes is still in history for
 // every clone. Content the range did not add is not screened again.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import os from "node:os";
 import process from "node:process";
@@ -13,6 +14,7 @@ import {
   commitFiles,
   fixtureRepo,
   gitIn,
+  isolatedEnv,
   runGate,
   standIn,
 } from "./public-safety-test-harness.mjs";
@@ -27,6 +29,57 @@ const NOT_UTF8 = 255;
 const HOME_PATH = ["", "Users", "fixtureuser", "notes"].join("/");
 const HOSTNAME = ["box7", "local"].join(".");
 const KEPT = `kept from before adoption: ${HOME_PATH}/\n`;
+// A name that is not UTF-8, and a path with a tab whose end reads the same.
+const ODD_NAME = Buffer.concat([
+  Buffer.from("odd-"),
+  Buffer.from([NOT_UTF8]),
+  Buffer.from(".md"),
+]);
+const SHADOW_NAME = Buffer.concat([Buffer.from("a\t"), ODD_NAME]);
+
+/**
+ * Runs Git with bytes on its input, and returns its trimmed output.
+ * @param {string} repo
+ * @param {readonly string[]} args
+ * @param {Buffer | string} input
+ * @returns {string}
+ */
+function gitFed(repo, args, input) {
+  const reply = spawnSync("git", ["-C", repo, ...args], {
+    encoding: "utf8",
+    env: isolatedEnv(),
+    input,
+  });
+  assert.equal(reply.status, 0, reply.stderr);
+  return reply.stdout.trim();
+}
+
+/**
+ * Commits files whose names are bytes, through the index, so no file system has to hold such a name. The commit moves no
+ * branch.
+ * @param {string} repo
+ * @param {readonly (readonly [Buffer, string])[]} files
+ * @param {readonly string[]} [parents]
+ * @returns {string} the commit ID
+ */
+function commitBytes(repo, files, parents = []) {
+  const entries = files.map(([name, text]) => {
+    const blob = gitFed(repo, ["hash-object", "-w", "--stdin"], text);
+    return Buffer.concat([
+      Buffer.from(`100644 ${blob}\t`),
+      name,
+      Buffer.from("\0"),
+    ]);
+  });
+  gitFed(repo, ["update-index", "-z", "--index-info"], Buffer.concat(entries));
+  return gitIn(repo, [
+    "commit-tree",
+    gitIn(repo, ["write-tree"]),
+    "-m",
+    "bytes",
+    ...parents.flatMap((parent) => ["-p", parent]),
+  ]);
+}
 
 /**
  * Screens a range of a repository on a surface.
@@ -151,7 +204,7 @@ await test("a rename is screened for the lines it adds, and a deletion or an emp
 });
 
 await test(
-  "a name that is not UTF-8 has its whole content screened",
+  "a new file under a name that is not UTF-8 is screened in a range and at pre-commit",
   { skip: os.platform() === "darwin" },
   async (t) => {
     const repo = fixtureRepo(t);
@@ -169,6 +222,80 @@ await test(
       BLOCKED,
       "maintainer-path",
     );
+  },
+);
+
+await test(
+  "160: a name that is not UTF-8 is screened only for the lines a commit adds",
+  { skip: os.platform() === "darwin" },
+  async (t) => {
+    const repo = fixtureRepo(t);
+    const before = `kept ${HOME_PATH}/\nsecond\n`;
+    const base = commitBytes(repo, [[ODD_NAME, before]]);
+    const clean = commitBytes(
+      repo,
+      [[ODD_NAME, `${before}clean third\n`]],
+      [base],
+    );
+    assertRun(await screen(repo, base, clean), CLEAN, "pre-push: clean");
+
+    const leaky = commitBytes(
+      repo,
+      [[ODD_NAME, `${before}clean third\nscratch ${HOME_PATH}/\n`]],
+      [clean],
+    );
+    const result = await screen(repo, clean, leaky);
+    assertRun(result, BLOCKED, ".md:4");
+    assert.ok(!result.text.includes(".md:1"), result.text);
+    assertAbsent("fixtureuser", result.text);
+  },
+);
+
+await test(
+  "160: a binary addition under a name that is not UTF-8 is screened whole",
+  { skip: os.platform() === "darwin" },
+  async (t) => {
+    const repo = fixtureRepo(t);
+    const base = commitFiles(repo, {}, "base");
+    const binary = commitBytes(repo, [[ODD_NAME, `\0${HOME_PATH}/\n`]], [base]);
+    assertRun(await screen(repo, base, binary), BLOCKED, ".md:0");
+  },
+);
+
+await test(
+  "160: a path with a tab cannot stand in for a name that is not UTF-8",
+  { skip: os.platform() === "darwin" },
+  async (t) => {
+    const repo = fixtureRepo(t);
+    const base = commitBytes(repo, [[SHADOW_NAME, "clean\n"]]);
+    const head = commitBytes(repo, [[ODD_NAME, `${HOME_PATH}/\n`]], [base]);
+    assertRun(await screen(repo, base, head), BLOCKED, ".md:1");
+  },
+);
+
+await test(
+  "160: a merge screens what it resolved in a file whose name is not UTF-8",
+  { skip: os.platform() === "darwin" },
+  async (t) => {
+    const repo = fixtureRepo(t);
+    const kept = `kept ${HOME_PATH}/\n`;
+    /**
+     * @param {string} line
+     * @param {readonly string[]} parents
+     * @returns {string}
+     */
+    const withLine = (line, parents) =>
+      commitBytes(repo, [[ODD_NAME, `${kept}${line}\n`]], parents);
+    const base = withLine("middle", []);
+    const sides = [withLine("ours", [base]), withLine("theirs", [base])];
+    assertRun(await screen(repo, base, withLine("resolved", sides)), CLEAN);
+    const result = await screen(
+      repo,
+      base,
+      withLine(`resolved ${HOME_PATH}/`, sides),
+    );
+    assertRun(result, BLOCKED, ".md:2");
+    assert.ok(!result.text.includes(".md:1"), result.text);
   },
 );
 

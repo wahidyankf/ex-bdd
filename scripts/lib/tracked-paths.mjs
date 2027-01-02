@@ -62,16 +62,17 @@ async function guard({
   );
   const copyEnv = { ...scrubbed, GIT_INDEX_FILE: copyPath };
 
+  // A path need not be UTF-8, so the listing keeps every byte from one command to the next.
   const listed = await commands.capture(
     "git",
     ["ls-files", "-z", "--", ...KEPT_PATHSPECS],
-    { cwd: root, env: copyEnv },
+    { cwd: root, encoding: "latin1", env: copyEnv },
   );
   io.err(listed.stderr);
   const removed = await commands.capture(
     "git",
     ["update-index", "-z", "--force-remove", "--stdin"],
-    { cwd: root, env: copyEnv, input: listed.stdout },
+    { cwd: root, env: copyEnv, input: Buffer.from(listed.stdout, "latin1") },
   );
   io.err(removed.stderr);
   // Either failure stops the run, the later one first, as a pipeline under pipefail does.
