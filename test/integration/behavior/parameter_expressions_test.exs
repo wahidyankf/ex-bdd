@@ -33,8 +33,8 @@ defmodule ExBdd.Integration.ParameterExpressionsTest do
             :ok
           end
 
-          step "I click {string} on the form", %{args: [label]} do
-            ExBdd.BehaviorCase.Collector.record({:clicked, label})
+          step "I click {string} on the {word}", %{args: [label, place]} do
+            ExBdd.BehaviorCase.Collector.record({:clicked, label, place})
             :ok
           end
         end
@@ -44,7 +44,7 @@ defmodule ExBdd.Integration.ParameterExpressionsTest do
     assert result.failures == 0
     assert BehaviorCase.count(events, {:number, 42}) == 1
     assert BehaviorCase.count(events, {:decimal, 3.14}) == 1
-    assert BehaviorCase.count(events, {:clicked, "Submit"}) == 1
+    assert BehaviorCase.count(events, {:clicked, "Submit", "form"}) == 1
   end
 
   # @scenario specs/behaviours/parameters.feature: Atom parameter extraction
@@ -212,7 +212,6 @@ defmodule ExBdd.Integration.ParameterExpressionsTest do
     assert BehaviorCase.count(events, :literal_ran) == 1
   end
 
-  # @scenario specs/behaviours/parameters.feature: The expression API returns typed arguments for matching text
   test "{int} arguments arrive as integers" do
     {result, events} =
       OnDiskRun.run(
@@ -237,5 +236,39 @@ defmodule ExBdd.Integration.ParameterExpressionsTest do
 
     assert result.failures == 0
     assert BehaviorCase.count(events, {:count, 42}) == 1
+  end
+
+  # @scenario specs/behaviours/parameters.feature: Optional parameter arrives as nil when absent
+  test "an {int?} parameter is nil when absent and an integer when present" do
+    {result, events} =
+      OnDiskRun.run(
+        """
+        Feature: Optional integer on disk
+          Scenario: Optional parameter arrives as nil when absent
+            Given the carton holds  eggs
+            Given the carton holds 6 eggs
+        """,
+        """
+        defmodule ExBdd.Integration.OptionalCountSteps do
+          use ExBdd.StepDefinition
+
+          step "the carton holds {int?} eggs", %{args: [count]} do
+            ExBdd.BehaviorCase.Collector.record({:eggs, count})
+            :ok
+          end
+        end
+        """
+      )
+
+    assert result.failures == 0
+    assert events == [{:eggs, nil}, {:eggs, 6}]
+  end
+
+  # @scenario specs/behaviours/parameters.feature: The expression API returns typed arguments for matching text
+  test "a compiled expression returns typed arguments, or :no_match" do
+    compiled = ExBdd.Expression.compile("I have {int} items")
+
+    assert ExBdd.Expression.match("I have 42 items", compiled) == {:match, [42]}
+    assert ExBdd.Expression.match("I have no items", compiled) == :no_match
   end
 end

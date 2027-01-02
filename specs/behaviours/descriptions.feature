@@ -10,7 +10,7 @@ Feature: Descriptions and docstring delimiters
 
   # Behaviour: BH-29
   # Behaviour: BH-30
-  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test:integration
+  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test/integration/behavior/step_arguments_test.exs::a described scenario's docstrings reach their steps with their media types
   @e2e-exempt
   Scenario: standard docstring under a described scenario
     Descriptions under scenarios are plain prose —
@@ -25,7 +25,7 @@ Feature: Descriptions and docstring delimiters
 
   # Behaviour: BH-29
   # Behaviour: BH-30
-  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test:integration
+  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test/integration/behavior/step_arguments_test.exs::a described scenario's docstrings reach their steps with their media types
   @e2e-exempt
   Scenario: backtick docstring with a media type
     Backticks can also be used, like Markdown.
@@ -38,7 +38,7 @@ Feature: Descriptions and docstring delimiters
     And the noted docstring media type is "json"
 
   # Behaviour: BH-29
-  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test:integration
+  # Exemption(e2e): descriptions reach a parsed feature only through Parser.parse; alternative-proof: test/integration/behavior/step_arguments_test.exs::a described outline runs every row of its described Examples
   @e2e-exempt
   Scenario Outline: outlines can be described as well
     The outline description.

@@ -54,7 +54,7 @@ defmodule ExBdd.Compiler.Run do
             feature,
             step_registry,
             hook_modules,
-            [compilation: compilation] ++ Keyword.take(opts, [:case_template])
+            [compilation: compilation] ++ Keyword.take(opts, [:case_template, :config])
           )
 
         {{module, feature, compilation}, compilation.next_id}

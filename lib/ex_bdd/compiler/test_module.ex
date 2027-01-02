@@ -10,8 +10,15 @@ defmodule ExBdd.Compiler.TestModule do
   alias ExBdd.RunCoordinator
 
   @doc false
-  @spec compile(map(), ExBdd.StepRegistry.t(), [module()], map(), module()) :: module()
-  def compile(feature, step_registry, hook_modules, compilation, case_template) do
+  @spec compile(
+          map(),
+          ExBdd.StepRegistry.t(),
+          [module()],
+          map(),
+          module(),
+          :application | keyword()
+        ) :: module()
+  def compile(feature, step_registry, hook_modules, compilation, case_template, config) do
     unless is_atom(case_template) do
       raise ArgumentError, ":case_template must be a module, got: #{inspect(case_template)}"
     end
@@ -36,7 +43,12 @@ defmodule ExBdd.Compiler.TestModule do
     # compiles (mix test.watch, test harnesses) can't see stale data.
     runtime_key = {__MODULE__, :runtime_data, :erlang.unique_integer([:positive])}
 
-    :persistent_term.put(runtime_key, %{step_registry: step_registry, hooks: all_hooks})
+    :persistent_term.put(runtime_key, %{
+      step_registry: step_registry,
+      hooks: all_hooks,
+      coordinator: RunCoordinator.server(),
+      config: config
+    })
 
     ast = module_ast(feature, module_name, compilation, async, case_template, runtime_key)
 

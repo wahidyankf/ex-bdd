@@ -1,5 +1,6 @@
 defmodule ExBdd.Compiler.RunTest do
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   alias ExBdd.Compiler
   alias ExBdd.Compiler.Run

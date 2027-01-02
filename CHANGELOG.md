@@ -8,6 +8,14 @@
   26.2.5.21, 1.19.7 on OTP 28.5.0.11, 1.20.5 on OTP 28.5.0.11, and 1.20.5 on OTP 29.2.
 - Dialyzer is no longer deferred: `mix dialyzer` runs as a gate, and `test:quick` runs it through `typecheck`.
 - The npm retirement step runs as the Node script `scripts/retire-ci-node-npm.mjs`.
+- The Markdown line-length, Hex package, tracked-path, wrapper, staged-format, and release scripts and their tests run
+  as Node scripts under `scripts/`, with their logic in `scripts/lib/`. A release runs as
+  `node scripts/release.mjs <version> [--check]`.
+- The public-safety gate, its leaf, and their tests run as Node scripts, with their logic in
+  `scripts/lib/public-safety-*.mjs`: `node scripts/check-public-safety.mjs` and `node scripts/outbound-preflight.mjs`.
+  Exit statuses, flags, environment variables, and finding lines stay the same.
+- The `EX9100` Credo check also refuses a unit test that changes the application environment, or that starts or
+  changes the shared run coordinator.
 
 ### Added
 
@@ -15,10 +23,20 @@
   front matter, Markdown heading hierarchy, and README indexes.
 - Reference pages in `docs/reference/`: the gate inventory, the stack pins, and the security waivers.
 - The `mix-docs` gate runs `mix docs --warnings-as-errors` in the dev environment on pull requests and main.
+- The `script-coverage` gate fails when a production script under `scripts/` is below 99% of its lines, branches, or
+  functions, or when no test loads it.
+- The `exemption-proofs` gate fails when an `@e2e-exempt` scenario names a test that does not exist, and
+  `specs/e2e-exemption-reasons.tsv` lists every exemption reason.
 
 ### Removed
 
 - The Python npm retirement script and its test.
+- The shell scripts `scripts/release.sh`, `scripts/test_release.sh`, `scripts/format-staged.sh`,
+  `scripts/check-package.sh`, `scripts/check-tracked-paths.sh`, `scripts/check-markdown-line-length.sh`, and their
+  shell tests, replaced by the Node scripts.
+- The shell scripts `scripts/public-safety/check.sh` and `scripts/public-safety/outbound-preflight.sh`, and their
+  shell tests under `scripts/public-safety/tests/`, replaced by the Node scripts.
+- The end-to-end test level and its gate. A library has none; the consumer-project test runs with the integration tests.
 
 ## v0.1.0 (2026-10-29)
 

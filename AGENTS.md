@@ -31,7 +31,6 @@ mix deps.get                      # Hex dependencies
 mix precommit                     # format, strict Credo, unused dependencies, tests
 mix validate                      # the CI and release checks
 mix test:integration              # test/integration/
-mix test:e2e                      # test/e2e/, a consumer project; runs on main
 ./rhino gate list                 # the declared surfaces and entries
 ./rhino gate run --surface pull-request --base <sha> --head <sha>
 ```
@@ -75,7 +74,7 @@ When a gate changes, keep the workflow's `--entry` selections and the README Gat
   `origin/main`. Run `pnpm install --frozen-lockfile` there first, so its hooks are active.
 - Commit thematically with Conventional Commits. Never use a co-author trailer.
 - Open a pull request as a draft, with a body that says what changed, why, and how it was proved. Screen its text first
-  with `scripts/public-safety/outbound-preflight.sh`; only exit `0` publishes.
+  with `node scripts/outbound-preflight.mjs`; only exit `0` publishes.
 - Before every push and merge, an independent leak review of the exact head must pass. Run it from a maintainer command
   center, never from the checkout under review. A review of an older head does not count.
 - After the merge, remove the worktree and the task branch, and fast-forward `main`.

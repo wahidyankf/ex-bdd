@@ -133,7 +133,6 @@ defmodule ExBdd.AttachmentsTest do
   end
 
   describe "attribution" do
-    # @scenario specs/behaviours/attachments.feature: Attachments show on failure and in the NDJSON stream
     test "attachments record the step that attached them" do
       run =
         run_feature(
@@ -300,7 +299,6 @@ defmodule ExBdd.AttachmentsTest do
   end
 
   describe "composability" do
-    # @scenario specs/behaviours/attachments.feature: attach, log, and link return the context unchanged
     test "attach returns the context unchanged so any return style works" do
       defmodule ComposingSteps do
         use ExBdd.StepDefinition
@@ -329,6 +327,77 @@ defmodule ExBdd.AttachmentsTest do
 
       assert %{failures: 0, passed: 1} = run
       assert [%Attachment{body: "note"}] = run.attachments
+    end
+
+    # @scenario specs/behaviours/attachments.feature: attach, log, and link return the context unchanged
+    test "attach, log, and link each return the context unchanged" do
+      defmodule UnchangedContextSteps do
+        use ExBdd.StepDefinition
+
+        step "I attach, log, and link", context do
+          for returned <- [
+                ExBdd.attach(context, "a note", "text/plain"),
+                ExBdd.log(context, "a log line"),
+                ExBdd.link(context, "https://example.com/run/1")
+              ] do
+            Collector.record(returned == context)
+          end
+
+          :ok
+        end
+      end
+
+      run =
+        run_feature(
+          """
+          Feature: unchanged context
+            Scenario: all three
+              Given I attach, log, and link
+          """,
+          steps: [UnchangedContextSteps]
+        )
+
+      assert %{failures: 0, passed: 1} = run
+      assert run.events == [true, true, true]
+
+      assert Enum.map(run.attachments, & &1.body) == [
+               "a note",
+               "a log line",
+               "https://example.com/run/1"
+             ]
+    end
+
+    # @scenario specs/behaviours/attachments.feature: Attachments show on failure and in the NDJSON stream
+    @tag :tmp_dir
+    test "a failing scenario shows its attachment and writes it to the messages stream", %{
+      tmp_dir: tmp_dir
+    } do
+      defmodule FailingAttachmentSteps do
+        use ExBdd.StepDefinition
+
+        step "a step that attaches a note then fails", context do
+          _attached = ExBdd.attach(context, "a note", "text/plain")
+          raise "failure after the attachment"
+        end
+      end
+
+      run =
+        run_feature(
+          """
+          Feature: attachment on failure
+            Scenario: a note, then a failure
+              Given a step that attaches a note then fails
+          """,
+          steps: [FailingAttachmentSteps],
+          messages: Path.join(tmp_dir, "messages.ndjson")
+        )
+
+      assert %{total: 1, failures: 1, passed: 0} = run
+      assert run.output =~ "Attachments:"
+      assert run.output =~ "* text/plain: a note"
+
+      assert [%{"attachment" => %{"body" => "a note"}}] =
+               Enum.filter(run.messages, &Map.has_key?(&1, "attachment"))
     end
   end
 end

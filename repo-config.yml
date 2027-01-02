@@ -22,7 +22,7 @@ context:
   example: agent-context.local.example.yml
 environment:
   # What the staged-path guard refuses anywhere in the Git index, before a commit and in the pull-request gate. An
-  # ignore entry does not stop `git add --force`. `allowed` takes exact paths only, so scripts/check-tracked-paths.sh
+  # ignore entry does not stop `git add --force`. `allowed` takes exact paths only, so scripts/lib/tracked-paths.mjs
   # also allows the `.env.example` template beside each consumer.
   staged:
     forbidden:
@@ -103,8 +103,10 @@ policies:
         - test/features/**
       integration:
         - test/integration/**/*_test.exs
+      # A library has no end-to-end suite, and every scenario is e2e-exempt. RHINO needs each level to match a file, so
+      # this points at the integration test that builds and runs a consumer project.
       e2e:
-        - test/e2e/**/*_test.exs
+        - test/integration/consumer_project_test.exs
 
 gates:
   composition:
@@ -127,9 +129,9 @@ gates:
         staged: { kind: files }
       mutation: { local: apply-index, ci: verify-clean }
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/format-staged.sh
+          - literal: scripts/format-staged.mjs
           - { input: staged.paths, expand: repeat }
       run-on:
         pre-commit:
@@ -141,9 +143,9 @@ gates:
     - id: tracked-paths
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-tracked-paths.sh
+          - literal: scripts/check-tracked-paths.mjs
       run-on:
         pre-commit:
           reason: "C6: a forced add of a secret or machine-local file is refused before it enters history."
@@ -174,9 +176,9 @@ gates:
     - id: public-safety
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -187,9 +189,9 @@ gates:
         message:
           kind: commit-message
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
         environment:
           PUBLIC_SAFETY_MESSAGE:
             input: message.text
@@ -206,9 +208,9 @@ gates:
         range:
           kind: commit-range
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
         environment:
           PUBLIC_SAFETY_BASE:
             input: range.base
@@ -292,9 +294,10 @@ gates:
     - id: format-staged-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/format-staged.test.sh
+          - literal: --test
+          - literal: scripts/format-staged.test.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -323,9 +326,9 @@ gates:
     - id: markdown-line-length
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-markdown-line-length.sh
+          - literal: scripts/check-markdown-line-length.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -412,13 +415,26 @@ gates:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
-    - id: test-e2e
+    - id: exemption-proofs
       type: check
       command:
-        executable: mix
+        executable: node
         args:
-          - literal: test:e2e
+          - literal: scripts/check-exemption-proofs.mjs
       run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
+        main: {}
+    - id: exemption-proofs-tests
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: --test
+          - literal: scripts/lib/exemption-proofs.test.mjs
+      run-on:
+        pull-request:
+          reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
     - id: repo-config
       type: check
@@ -516,9 +532,9 @@ gates:
     - id: hex-package
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-package.sh
+          - literal: scripts/check-package.mjs
       run-on:
         pull-request:
           reason: "The package build resolves Hex dependencies, so it needs network access that local hooks must not require."
@@ -526,9 +542,12 @@ gates:
     - id: public-safety-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/tests/run.sh
+          - literal: --test
+          - literal: scripts/lib/public-safety-*.test.mjs
+          - literal: scripts/outbound-preflight.test.mjs
+          - literal: scripts/check-public-safety.test.mjs
       run-on:
         pull-request:
           reason: "The scanner regression suite needs the pull-request checkout; local hooks must remain bounded."
@@ -536,9 +555,10 @@ gates:
     - id: tracked-paths-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-tracked-paths.test.sh
+          - literal: --test
+          - literal: scripts/check-tracked-paths.test.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -591,9 +611,10 @@ gates:
     - id: check-package-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-package.test.sh
+          - literal: --test
+          - literal: scripts/check-package.test.mjs
       run-on:
         pull-request:
           reason: "C6: the package regression builds the Hex tarball, which local hooks must not run."
@@ -602,9 +623,10 @@ gates:
     - id: release-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/test_release.sh
+          - literal: --test
+          - literal: scripts/release.test.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -644,12 +666,24 @@ gates:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
         main: {}
 
+    - id: script-coverage
+      type: check
+      command:
+        executable: node
+        args:
+          - literal: scripts/check-script-coverage.mjs
+      run-on:
+        pull-request:
+          reason: "C6: the coverage run repeats the script tests, which local hooks must not run."
+        main: {}
+
     - id: wrapper-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/check-wrappers.test.sh
+          - literal: --test
+          - literal: scripts/check-wrappers.test.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."

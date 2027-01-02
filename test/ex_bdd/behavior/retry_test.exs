@@ -6,7 +6,8 @@ defmodule ExBdd.RetryTest do
   context per attempt, hook re-runs).
 
   The CCK runs its retry samples with `--retry 2`; the equivalent here is
-  `config :ex_bdd, retry: 2`, set per test via `with_retry_config/2`.
+  `config :ex_bdd, retry: 2`, injected per run through the harness `:config`
+  option, so the application environment stays untouched.
   Attempt counting uses the Collector: a step counts its own prior events
   to decide whether to fail, mirroring the reference step definitions'
   module-level counters.
@@ -14,16 +15,6 @@ defmodule ExBdd.RetryTest do
 
   use ExBdd.BehaviorCase, async: false
   alias ExBdd.BehaviorCase.Collector
-
-  defp with_retry_config(retries, fun) do
-    Application.put_env(:ex_bdd, :retry, retries)
-
-    try do
-      fun.()
-    after
-      Application.delete_env(:ex_bdd, :retry)
-    end
-  end
 
   defmodule Steps do
     use ExBdd.StepDefinition
@@ -89,9 +80,7 @@ defmodule ExBdd.RetryTest do
     # @scenario specs/behaviours/retry.feature: a flaky scenario eventually passes
     test "failing scenarios are retried up to the limit; passes aren't retried" do
       run =
-        with_retry_config(2, fn ->
-          run_feature(fixture("retry"), steps: [Steps])
-        end)
+        run_feature(fixture("retry"), steps: [Steps], config: [retry: 2])
 
       # Only "a step that always fails" exhausts its attempts and fails
       assert %{total: 4, failures: 1, passed: 3} = run
@@ -121,9 +110,7 @@ defmodule ExBdd.RetryTest do
     # @scenario specs/behaviours/retry.feature: Undefined, ambiguous, and pending scenarios are not retried
     test "undefined scenarios run exactly once (CCK retry-undefined)" do
       run =
-        with_retry_config(2, fn ->
-          run_feature(fixture("retry-undefined"), steps: [Steps])
-        end)
+        run_feature(fixture("retry-undefined"), steps: [Steps], config: [retry: 2])
 
       assert %{total: 1, failures: 1} = run
       assert run.output =~ "No matching step definition"
@@ -144,9 +131,7 @@ defmodule ExBdd.RetryTest do
       end
 
       run =
-        with_retry_config(2, fn ->
-          run_feature(fixture("retry-ambiguous"), steps: [AmbiguousSteps])
-        end)
+        run_feature(fixture("retry-ambiguous"), steps: [AmbiguousSteps], config: [retry: 2])
 
       assert %{total: 1, failures: 1} = run
       assert run.output =~ "Ambiguous step"
@@ -155,9 +140,7 @@ defmodule ExBdd.RetryTest do
 
     test "pending scenarios run exactly once (CCK retry-pending)" do
       run =
-        with_retry_config(2, fn ->
-          run_feature(fixture("retry-pending"), steps: [Steps])
-        end)
+        run_feature(fixture("retry-pending"), steps: [Steps], config: [retry: 2])
 
       assert %{total: 1, failures: 1} = run
       assert run.output =~ "ExBdd.PendingStepError"
@@ -217,17 +200,16 @@ defmodule ExBdd.RetryTest do
 
     test "a @retry-0 tag overrides the global config to a single attempt" do
       run =
-        with_retry_config(2, fn ->
-          run_feature(
-            """
-            Feature: tag beats config
-              @retry-0
-              Scenario: not retried
-                Given a step that passes the second time
-            """,
-            steps: [Steps]
-          )
-        end)
+        run_feature(
+          """
+          Feature: tag beats config
+            @retry-0
+            Scenario: not retried
+              Given a step that passes the second time
+          """,
+          steps: [Steps],
+          config: [retry: 2]
+        )
 
       assert %{total: 1, failures: 1} = run
       assert count(run.events, :second_time) == 1
@@ -310,16 +292,15 @@ defmodule ExBdd.RetryTest do
 
     test "retry: nil in config means no retry" do
       run =
-        with_retry_config(nil, fn ->
-          run_feature(
-            """
-            Feature: nil retry config
-              Scenario: fails once
-                Given a step that passes the second time
-            """,
-            steps: [Steps]
-          )
-        end)
+        run_feature(
+          """
+          Feature: nil retry config
+            Scenario: fails once
+              Given a step that passes the second time
+          """,
+          steps: [Steps],
+          config: [retry: nil]
+        )
 
       assert %{total: 1, failures: 1} = run
       assert count(run.events, :second_time) == 1
@@ -327,16 +308,15 @@ defmodule ExBdd.RetryTest do
 
     test "a non-integer retry config fails with a clear error" do
       run =
-        with_retry_config("2", fn ->
-          run_feature(
-            """
-            Feature: bad retry config
-              Scenario: any
-                Given a step that always passes
-            """,
-            steps: [Steps]
-          )
-        end)
+        run_feature(
+          """
+          Feature: bad retry config
+            Scenario: any
+              Given a step that always passes
+          """,
+          steps: [Steps],
+          config: [retry: "2"]
+        )
 
       assert %{total: 1, failures: 1} = run
       assert run.output =~ "config :ex_bdd, :retry must be an integer"
@@ -456,17 +436,16 @@ defmodule ExBdd.RetryTest do
 
     test "a failed BeforeAll is never retried — its error is cached for the run" do
       run =
-        with_retry_config(2, fn ->
-          run_feature(
-            """
-            Feature: before_all failure under retry
-              Scenario: never starts
-                Given a step that always passes
-            """,
-            steps: [Steps],
-            hooks: [FailingBeforeAllHooks]
-          )
-        end)
+        run_feature(
+          """
+          Feature: before_all failure under retry
+            Scenario: never starts
+              Given a step that always passes
+          """,
+          steps: [Steps],
+          config: [retry: 2],
+          hooks: [FailingBeforeAllHooks]
+        )
 
       assert %{total: 1, failures: 1} = run
       assert count(run.events, :before_all_ran) == 1

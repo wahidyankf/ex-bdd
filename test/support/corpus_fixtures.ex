@@ -15,6 +15,7 @@ defmodule ExBdd.CorpusFixtures do
 
   alias ExBdd.BehaviorCase
   alias ExBdd.BehaviorCase.Collector
+  alias ExBdd.BehaviorCase.IsolatedCoordinator
   alias ExBdd.Gherkin.Parser
 
   defmodule Steps do
@@ -172,11 +173,6 @@ defmodule ExBdd.CorpusFixtures do
   @spec run(String.t()) :: map()
   def run(name) do
     do_run(name)
-  after
-    # A failing run leaves its run-level results (a before_all error, say) in
-    # the coordinator; reset it so the corpus scenarios that run later claim
-    # their own before_all hooks.
-    ExBdd.RunCoordinator.ensure_started()
   end
 
   defp do_run("a step returns an error") do
@@ -299,35 +295,33 @@ defmodule ExBdd.CorpusFixtures do
   end
 
   defp do_run("a retry limit set in config") do
-    with_app_env(:retry, 2, fn ->
-      BehaviorCase.run_feature(
-        """
-        Feature: Retry limit from config
-          Scenario: a flaky scenario with no retry tag
-            Given a step that fails until its third attempt
-        """,
-        steps: [Steps]
-      )
-    end)
+    BehaviorCase.run_feature(
+      """
+      Feature: Retry limit from config
+        Scenario: a flaky scenario with no retry tag
+          Given a step that fails until its third attempt
+      """,
+      steps: [Steps],
+      config: [retry: 2]
+    )
   end
 
   defp do_run("undefined, ambiguous, and pending scenarios under a retry limit") do
-    with_app_env(:retry, 2, fn ->
-      BehaviorCase.run_feature(
-        """
-        Feature: Statuses that never retry
-          Scenario: undefined
-            Given a step nobody defines
+    BehaviorCase.run_feature(
+      """
+      Feature: Statuses that never retry
+        Scenario: undefined
+          Given a step nobody defines
 
-          Scenario: ambiguous
-            Given an ambiguous step here
+        Scenario: ambiguous
+          Given an ambiguous step here
 
-          Scenario: pending
-            Given a step that counts and returns pending
-        """,
-        steps: [Steps]
-      )
-    end)
+        Scenario: pending
+          Given a step that counts and returns pending
+      """,
+      steps: [Steps],
+      config: [retry: 2]
+    )
   end
 
   defp do_run("a scenario fails after an attachment") do
@@ -403,6 +397,10 @@ defmodule ExBdd.CorpusFixtures do
   """
   @spec compile_selection() :: [module()]
   def compile_selection do
+    IsolatedCoordinator.ensure_isolated(&compile_selection_features/0)
+  end
+
+  defp compile_selection_features do
     id = System.unique_integer([:positive])
     registry = ExBdd.StepRegistry.new([SelectionSteps], [])
 
@@ -427,6 +425,11 @@ defmodule ExBdd.CorpusFixtures do
   """
   @spec run_only([module()], atom()) :: map()
   def run_only(modules, tag) do
+    # The nested run's after_suite callback claims after_all hooks: keep it away from the surrounding run's
+    IsolatedCoordinator.ensure_isolated(fn -> run_filtered(modules, tag) end)
+  end
+
+  defp run_filtered(modules, tag) do
     config = ExUnit.configuration()
 
     try do
@@ -466,16 +469,6 @@ defmodule ExBdd.CorpusFixtures do
       Scenario: the beta scenario
         Given a selection step
     """
-  end
-
-  defp with_app_env(key, value, fun) do
-    Application.put_env(:ex_bdd, key, value)
-
-    try do
-      fun.()
-    after
-      Application.delete_env(:ex_bdd, key)
-    end
   end
 
   defp with_messages(fun) do

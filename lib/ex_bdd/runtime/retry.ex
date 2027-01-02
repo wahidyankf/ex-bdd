@@ -3,6 +3,8 @@ defmodule ExBdd.Runtime.Retry do
 
   # Retry limits and the rule for which failures may be retried.
 
+  alias ExBdd.Config
+
   @spec retryable?(atom(), term(), list()) :: boolean()
   def retryable?(:error, reason, stacktrace) do
     retryable_error?(Exception.normalize(:error, reason, stacktrace))
@@ -33,19 +35,19 @@ defmodule ExBdd.Runtime.Retry do
   # read from the compiler's scenario spec rather than the ExUnit context:
   # feature tags become @moduletag, so in the context the two levels are
   # indistinguishable.
-  @spec max_attempts(map()) :: pos_integer()
-  def max_attempts(scenario) do
+  @spec max_attempts(map(), Config.source()) :: pos_integer()
+  def max_attempts(scenario, config) do
     retries =
       tag_retry_limit(scenario[:scenario_tags] || []) ||
         tag_retry_limit(scenario.feature_tags) ||
-        config_retry_limit()
+        config_retry_limit(config)
 
     max(retries, 0) + 1
   end
 
-  @spec config_retry_limit() :: non_neg_integer()
-  def config_retry_limit do
-    case Application.get_env(:ex_bdd, :retry, 0) do
+  @spec config_retry_limit(Config.source()) :: non_neg_integer()
+  def config_retry_limit(config) do
+    case Config.get(config, :retry, 0) do
       nil ->
         0
 

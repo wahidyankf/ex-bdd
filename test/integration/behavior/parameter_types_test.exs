@@ -384,7 +384,6 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
       assert run.events == [{:painted, [3, "blue", "gusto"]}]
     end
 
-    # @scenario specs/behaviours/parameters.feature: Optional parameter arrives as nil when absent
     test "optional custom parameters yield nil when absent" do
       present =
         run_feature(
@@ -414,7 +413,6 @@ defmodule ExBdd.ParameterTypesBehaviorTest do
       assert absent.events == [{:maybe_color, nil}]
     end
 
-    # @scenario specs/behaviours/runner_outcomes.feature: A step that returns an error fails its scenario
     test "a raising transformer fails the scenario with the transformer's error" do
       run =
         run_feature(

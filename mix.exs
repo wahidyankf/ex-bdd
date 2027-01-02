@@ -44,7 +44,6 @@ defmodule ExBdd.MixProject do
         "test:quick": :test,
         "test:unit": :test,
         "test:integration": :test,
-        "test:e2e": :test,
         validate: :test
       ]
     ]
@@ -151,7 +150,6 @@ defmodule ExBdd.MixProject do
       ],
       "test:unit": ["test --cover --exclude integration"],
       "test:integration": ["test --include integration test/integration"],
-      "test:e2e": ["test --include e2e test/e2e"],
       "test:behaviour:coverage": ["cmd ./rhino behaviour coverage validate"],
       validate: [
         "hex.audit",
@@ -161,7 +159,7 @@ defmodule ExBdd.MixProject do
         "credo --strict",
         "deps.unlock --check-unused",
         "test --cover --exclude integration",
-        "cmd bash scripts/test_release.sh",
+        "cmd node --test scripts/release.test.mjs",
         "cmd env MIX_ENV=dev mix do hex.build + compile --warnings-as-errors + docs --warnings-as-errors"
       ]
     ]

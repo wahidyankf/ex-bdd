@@ -12,7 +12,7 @@ Feature: Rules group related scenarios
 
     # Behaviour: BH-22
     # Behaviour: BH-25
-    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test:integration
+    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test/integration/behavior/rules_and_outlines_test.exs::a rule's scenarios run its backgrounds and inherit its tags
     @e2e-exempt
     Example: both backgrounds apply
       When I total the ledger
@@ -20,7 +20,7 @@ Feature: Rules group related scenarios
 
   Rule: Rules can use the Scenario keyword too
     # Behaviour: BH-23
-    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test:integration
+    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test/integration/behavior/rules_and_outlines_test.exs::a rule's scenarios run its backgrounds and inherit its tags
     @e2e-exempt
     Scenario: only the feature background applies
       When I total the ledger
@@ -29,7 +29,7 @@ Feature: Rules group related scenarios
   @rule-tagged
   Rule: Rule tags apply to the scenarios in the rule
     # Behaviour: BH-24
-    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test:integration
+    # Exemption(e2e): Rule grouping reaches a run only through the Gherkin parser; alternative-proof: test/integration/behavior/rules_and_outlines_test.exs::a rule's scenarios run its backgrounds and inherit its tags
     @e2e-exempt
     Scenario: a scenario inherits the rule tag
       When I total the ledger

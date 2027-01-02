@@ -1,0 +1,27 @@
+Rule grouping reaches a run only through the Gherkin parser	accepted: names a missing boundary
+a library ships no running program for an end-to-end run to drive	accepted: names a missing boundary
+a plain step runs only through the runner API	accepted: names a missing boundary
+async scenario context reaches steps only via the runner API	accepted: names a missing boundary
+attachments reach a run only via ExBdd.attach and the runner	accepted: names a missing boundary
+descriptions reach a parsed feature only through Parser.parse	accepted: names a missing boundary
+discovery paths are read only through ExBdd.Discovery options	accepted: names a missing boundary
+docstrings and tables reach a step only through the step API	accepted: names a missing boundary
+feature tags reach scenarios only through the compile API	accepted: names a missing boundary
+hook order is observed only through the hook API calls	accepted: names a missing boundary
+hook outcomes reach a run only through hook return values	accepted: names a missing boundary
+outline expansion reaches a run only through the parser	accepted: names a missing boundary
+parameter expressions match only through ExBdd.Expression	accepted: names a missing boundary
+parameter types are matched only through the expression API	accepted: names a missing boundary
+parser output is an Elixir value reached only via Parser.parse	accepted: names a missing boundary
+regex captures reach a step only through the step matcher	accepted: names a missing boundary
+retry is applied only by the runner under its config API	accepted: names a missing boundary
+run outcomes are read only from the runner's result values	accepted: names a missing boundary
+run-level hooks reach scenarios only through the hook API	accepted: names a missing boundary
+shared steps reach a run only through step registration	accepted: names a missing boundary
+step return values reach the runner only through its API	accepted: names a missing boundary
+tag hooks reach a scenario only through the hook API	accepted: names a missing boundary
+tag selection is an ExUnit tag filter with no ex_bdd interface of its own	accepted: names a missing boundary
+tag-gated hooks reach a scenario only through the hook API	accepted: names a missing boundary
+the Messages stream is built only by ExBdd.Messages builders	accepted: names a missing boundary
+verification reads its inputs only through verify_features!	accepted: names a missing boundary
+verify_features reports only through ExBdd.verify_features!	accepted: names a missing boundary

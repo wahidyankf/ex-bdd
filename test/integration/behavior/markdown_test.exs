@@ -42,6 +42,7 @@ defmodule ExBdd.Behavior.MarkdownTest do
     end
   end
 
+  # @scenario specs/behaviours/markdown_feature_files.feature: Markdown features are found and run like plain ones
   test "a Markdown feature runs end to end: background, docstring, table, outline expansion" do
     result =
       run_markdown(

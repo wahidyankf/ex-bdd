@@ -1,5 +1,6 @@
 defmodule ExBdd.VerificationTest do
   use ExUnit.Case, async: false
+  use ExBdd.BehaviorCase.IsolatedCoordinator
 
   @fixture_root Path.expand("../fixtures/verification", __DIR__)
 

@@ -41,6 +41,24 @@ this page repeats them so a reader can compare them in one place.
 
 - ShellCheck 0.11.0 and shfmt 3.14.1, pinned in `.mise.toml`. The `shellcheck` and `shfmt` gates refuse any other
   version.
+- A tracked shell file only prepares an environment or passes arguments on. Logic lives in `scripts/lib/` as Node, with
+  a test beside it, and `script-coverage` holds it to 99%.
+
+Every tracked shell file has one disposition:
+
+| Shell file                        | Disposition                                                         |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `.husky/commit-msg`               | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `.husky/pre-commit`               | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `.husky/pre-push`                 | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `hippo`                           | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
+| `rhino`                           | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
+| `scripts/check-commit-message.sh` | Thin wrapper: passes the gate's message to commitlint               |
+| `scripts/check-pip-audit.sh`      | Thin wrapper: exports the uv lock and runs pip-audit                |
+
+Ported to Node, so no shell file remains for them: the public-safety gate, its leaf, and their tests, the Markdown
+line-length gate, the Hex package check and its regression, the tracked-path guard and its test, the wrapper regression,
+the staged formatter and its test, and the release script and its test. `scripts/README.md` lists the Node files.
 
 ## Governance and wrappers
 

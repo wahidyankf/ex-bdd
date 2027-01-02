@@ -2,18 +2,15 @@ defmodule ConfigurationSteps do
   use ExBdd.StepDefinition
   import ExUnit.Assertions
 
-  @keys [:features, :steps, :support]
+  # The settings of `config :ex_bdd`, injected so the application environment stays untouched.
+  @config [
+    features: ["test/fixtures/verification/valid.feature"],
+    steps: ["test/fixtures/verification/steps.exs"],
+    support: ["test/fixtures/configuration/support.exs"]
+  ]
 
   step "discovery runs with the config features, steps, and support set to fixtures", context do
-    Application.put_env(:ex_bdd, :features, ["test/fixtures/verification/valid.feature"])
-    Application.put_env(:ex_bdd, :steps, ["test/fixtures/verification/steps.exs"])
-    Application.put_env(:ex_bdd, :support, ["test/fixtures/configuration/support.exs"])
-
-    try do
-      Map.put(context, :discovered, ExBdd.Discovery.discover())
-    after
-      Enum.each(@keys, &Application.delete_env(:ex_bdd, &1))
-    end
+    Map.put(context, :discovered, ExBdd.Discovery.discover([], @config))
   end
 
   step "discovery found {int} feature(s) named {string}", %{args: [count, name]} = context do

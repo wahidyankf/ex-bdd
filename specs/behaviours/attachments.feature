@@ -2,7 +2,7 @@ Feature: Attachments
 
 # Behaviour: BH-62
 # Behaviour: BH-63
-# Exemption(e2e): attachments reach a run only via ExBdd.attach and the runner; alternative-proof: test:integration
+# Exemption(e2e): attachments reach a run only via ExBdd.attach and the runner; alternative-proof: test/integration/behavior/attachments_test.exs::attach, log, and link each return the context unchanged
 @e2e-exempt
 Scenario: attach, log, and link return the context unchanged
   Given a context holding a value
@@ -10,7 +10,7 @@ Scenario: attach, log, and link return the context unchanged
   Then the context still holds its value
 
   # Behaviour: BH-64
-  # Exemption(e2e): attachments reach a run only via ExBdd.attach and the runner; alternative-proof: test:integration
+  # Exemption(e2e): attachments reach a run only via ExBdd.attach and the runner; alternative-proof: test/integration/behavior/attachments_test.exs::a failing scenario shows its attachment and writes it to the messages stream
   @e2e-exempt
   Scenario: Attachments show on failure and in the NDJSON stream
     When the sub-run "a scenario fails after an attachment" runs
