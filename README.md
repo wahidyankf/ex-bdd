@@ -187,7 +187,7 @@ surfaces, scope, command, and test location, and the live checks. `./rhino gate 
 | `md-naming`              | pr, main | Markdown file names                                                      |
 | `directory-map`          | pr, main | the docs/ tree and its README indexes                                    |
 | `hex-package`            | pr, main | the built Hex tarball, its declared files, and its docs/ links           |
-| `public-safety-tests`    | pr, main | the public-safety scanner's regression cases                             |
+| `public-safety-tests`    | pr, main | the public-safety gate's and leaf's own tests                            |
 | `tracked-paths-tests`    | pr       | the tracked-path guard's regression cases                                |
 | `dialyzer`               | pr, main | the shipped Elixir code, through Dialyzer in the dev environment         |
 | `hex-audit`              | pr, main | locked Hex dependencies, against Hex advisories                          |

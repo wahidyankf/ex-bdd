@@ -46,22 +46,19 @@ this page repeats them so a reader can compare them in one place.
 
 Every tracked shell file has one disposition:
 
-| Shell file                                    | Disposition                                                         |
-| --------------------------------------------- | ------------------------------------------------------------------- |
-| `.husky/commit-msg`                           | Thin wrapper: one HIPPO-guarded gate dispatch                       |
-| `.husky/pre-commit`                           | Thin wrapper: one HIPPO-guarded gate dispatch                       |
-| `.husky/pre-push`                             | Thin wrapper: one HIPPO-guarded gate dispatch                       |
-| `hippo`                                       | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
-| `rhino`                                       | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
-| `scripts/check-commit-message.sh`             | Thin wrapper: passes the gate's message to commitlint               |
-| `scripts/check-pip-audit.sh`                  | Thin wrapper: exports the uv lock and runs pip-audit                |
-| `scripts/public-safety/check.sh`              | Pending port                                                        |
-| `scripts/public-safety/outbound-preflight.sh` | Pending port                                                        |
-| `scripts/public-safety/tests/*.sh`            | Pending port, with the `cases/` files                               |
+| Shell file                        | Disposition                                                         |
+| --------------------------------- | ------------------------------------------------------------------- |
+| `.husky/commit-msg`               | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `.husky/pre-commit`               | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `.husky/pre-push`                 | Thin wrapper: one HIPPO-guarded gate dispatch                       |
+| `hippo`                           | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
+| `rhino`                           | Vendored upstream wrapper; `wrapper-tests` covers its failure paths |
+| `scripts/check-commit-message.sh` | Thin wrapper: passes the gate's message to commitlint               |
+| `scripts/check-pip-audit.sh`      | Thin wrapper: exports the uv lock and runs pip-audit                |
 
-Ported to Node, so no shell file remains for them: the Markdown line-length gate, the Hex package check and its
-regression, the tracked-path guard and its test, the wrapper regression, the staged formatter and its test, and the
-release script and its test. `scripts/README.md` lists the Node files.
+Ported to Node, so no shell file remains for them: the public-safety gate, its leaf, and their tests, the Markdown
+line-length gate, the Hex package check and its regression, the tracked-path guard and its test, the wrapper regression,
+the staged formatter and its test, and the release script and its test. `scripts/README.md` lists the Node files.
 
 ## Governance and wrappers
 

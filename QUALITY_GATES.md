@@ -70,6 +70,10 @@ Module status, as Conformance Record requires:
 | C23  | adopted        | the `mermaid` validator runs on the pull request and `main`                                  |
 | C24  | adopted        | one product project; no practice code is declared                                            |
 
+The `EX9100` check (`tools/credo/hermetic_unit_test.ex`) also refuses, in a unit test, any change to the application
+environment and any call that starts or changes the shared `ExBdd.RunCoordinator`. A module that has its own
+coordinator, through `ExBdd.BehaviorCase` or `ExBdd.BehaviorCase.IsolatedCoordinator`, may make those calls.
+
 ## Stack Decisions
 
 The Elixir stack pack is adopted for the `ex_bdd` library, the only project in this repository. The decisions the pack

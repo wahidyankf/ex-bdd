@@ -11,6 +11,11 @@
 - The Markdown line-length, Hex package, tracked-path, wrapper, staged-format, and release scripts and their tests run
   as Node scripts under `scripts/`, with their logic in `scripts/lib/`. A release runs as
   `node scripts/release.mjs <version> [--check]`.
+- The public-safety gate, its leaf, and their tests run as Node scripts, with their logic in
+  `scripts/lib/public-safety-*.mjs`: `node scripts/check-public-safety.mjs` and `node scripts/outbound-preflight.mjs`.
+  Exit statuses, flags, environment variables, and finding lines stay the same.
+- The `EX9100` Credo check also refuses a unit test that changes the application environment, or that starts or
+  changes the shared run coordinator.
 
 ### Added
 
@@ -29,6 +34,8 @@
 - The shell scripts `scripts/release.sh`, `scripts/test_release.sh`, `scripts/format-staged.sh`,
   `scripts/check-package.sh`, `scripts/check-tracked-paths.sh`, `scripts/check-markdown-line-length.sh`, and their
   shell tests, replaced by the Node scripts.
+- The shell scripts `scripts/public-safety/check.sh` and `scripts/public-safety/outbound-preflight.sh`, and their
+  shell tests under `scripts/public-safety/tests/`, replaced by the Node scripts.
 - The end-to-end test level and its gate. A library has none; the consumer-project test runs with the integration tests.
 
 ## v0.1.0 (2026-10-29)

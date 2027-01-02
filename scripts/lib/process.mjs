@@ -127,7 +127,7 @@ function ending(command, child, onFailure) {
  * Runs a program and collects its status and output. The caller decides where its stderr goes.
  * @param {string} command
  * @param {readonly string[]} args
- * @param {Place & { input?: string }} [options]
+ * @param {Place & { input?: string | Buffer, encoding?: "utf8" | "latin1" }} [options] - latin1 keeps every byte as it is
  * @returns {Promise<Captured>}
  */
 export async function capture(command, args, options = {}) {
@@ -138,8 +138,8 @@ export async function capture(command, args, options = {}) {
   });
   let stdout = "";
   let stderr = "";
-  child.stdout.setEncoding("utf8");
-  child.stderr.setEncoding("utf8");
+  child.stdout.setEncoding(options.encoding ?? "utf8");
+  child.stderr.setEncoding(options.encoding ?? "utf8");
   child.stdout.on("data", (chunk) => {
     stdout += chunk;
   });

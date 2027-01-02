@@ -176,9 +176,9 @@ gates:
     - id: public-safety
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
       run-on:
         pull-request:
           reason: "C6: a check outside the local hooks' allowed lists runs at pull-request only."
@@ -189,9 +189,9 @@ gates:
         message:
           kind: commit-message
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
         environment:
           PUBLIC_SAFETY_MESSAGE:
             input: message.text
@@ -208,9 +208,9 @@ gates:
         range:
           kind: commit-range
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/check.sh
+          - literal: scripts/check-public-safety.mjs
         environment:
           PUBLIC_SAFETY_BASE:
             input: range.base
@@ -542,9 +542,12 @@ gates:
     - id: public-safety-tests
       type: check
       command:
-        executable: bash
+        executable: node
         args:
-          - literal: scripts/public-safety/tests/run.sh
+          - literal: --test
+          - literal: scripts/lib/public-safety-*.test.mjs
+          - literal: scripts/outbound-preflight.test.mjs
+          - literal: scripts/check-public-safety.test.mjs
       run-on:
         pull-request:
           reason: "The scanner regression suite needs the pull-request checkout; local hooks must remain bounded."

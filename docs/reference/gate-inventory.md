@@ -21,11 +21,12 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   or each commit in the pull-request range. Test location: none in the repository; the commitlint rules are in
   package.json.
 - **`public-safety`** (pull-request, main; CI job public-safety; main job main-surface). Scope: the tracked tree. Test
-  location: scripts/public-safety/tests/run.sh.
+  location: scripts/lib/public-safety-check.test.mjs and scripts/check-public-safety.test.mjs.
 - **`public-safety-message`** (pull-request; CI job public-safety). Scope: the commit message. Test location:
-  scripts/public-safety/tests/run.sh.
+  scripts/lib/public-safety-check.test.mjs and scripts/check-public-safety.test.mjs.
 - **`public-safety-range`** (pre-push, pull-request; CI job public-safety). Scope: the commits pushed, or the
-  pull-request range. Test location: scripts/public-safety/tests/run.sh.
+  pull-request range. Test location: scripts/lib/public-safety-history.test.mjs and
+  scripts/lib/public-safety-check.test.mjs.
 - **`format-check`** (pull-request, main; CI job documents; main job main-surface). Scope: every file oxfmt reads in the
   tree. Test location: none in the repository; the rules are in .oxfmtrc.json.
 - **`js-lint`** (pull-request, main; CI job documents; main job main-surface). Scope: the whole tree, with type-aware
@@ -43,8 +44,8 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`js-toolchain`** (pull-request, main; CI job documents; main job main-surface). Scope: tracked workflow, hook, and
   toolchain files. Test location: scripts/check-js-toolchain.test.mjs.
 - **`markdown-line-length`** (pull-request, main; CI job documents; main job main-surface). Scope: every Markdown line
-  in the tree, at most 120 columns. Test location: scripts/lib/markdown-line-length.test.mjs; the rule is set in
-  .markdownlint-cli2.jsonc.
+  in the tree, at most 120 columns. Test location: scripts/lib/markdown-line-length.test.mjs and
+  scripts/check-markdown-line-length.test.mjs; the rule is set in .markdownlint-cli2.jsonc.
 - **`mix-format`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: Elixir sources the
   formatter reads. Test location: none in the repository; the inputs are in .formatter.exs.
 - **`mix-credo`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: Elixir sources, strict
@@ -61,7 +62,7 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   corpus and its bindings. Test location: specs/behaviours/ with test/ex_bdd/behavior/.
 - **`exemption-proofs`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked feature
   file under specs/, the test each exemption names, and specs/e2e-exemption-reasons.tsv. Test location:
-  scripts/lib/exemption-proofs.test.mjs.
+  scripts/lib/exemption-proofs.test.mjs and scripts/check-exemption-proofs.test.mjs.
 - **`exemption-proofs-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the exemption-proof
   check's own tests. Test location: scripts/lib/exemption-proofs.test.mjs.
 - **`repo-config`** (pull-request, main; CI job documents; main job main-surface). Scope: repo-config.yml against its
@@ -85,7 +86,8 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
   finding with a stub Mix, and scripts/check-package.test.mjs checks the lock and an outside link with the real one; the
   package list is in mix.exs.
 - **`public-safety-tests`** (pull-request, main; CI job public-safety; main job main-surface). Scope: the public-safety
-  scanner's regression cases. Test location: scripts/public-safety/tests/run.sh.
+  scanner's regression cases. Test location: scripts/lib/public-safety-*.test.mjs, scripts/outbound-preflight.test.mjs,
+  and scripts/check-public-safety.test.mjs.
 - **`tracked-paths-tests`** (pull-request; CI job documents). Scope: the tracked-path guard's regression cases. Test
   location: scripts/check-tracked-paths.test.mjs.
 - **`dialyzer`** (pull-request, main; CI job elixir-entries; main job main-surface). Scope: the shipped Elixir code,
@@ -103,9 +105,9 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`release-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the release script, in
   temporary Git repositories. Test location: scripts/release.test.mjs and scripts/lib/release.test.mjs.
 - **`shellcheck`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked shell file, with
-  every ShellCheck check enabled. Test location: scripts/lib/shell-lint.test.mjs.
+  every ShellCheck check enabled. Test location: scripts/lib/shell-lint.test.mjs and scripts/check-shellcheck.test.mjs.
 - **`shfmt`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked shell file, against
-  shfmt's formatting. Test location: scripts/lib/shell-lint.test.mjs.
+  shfmt's formatting. Test location: scripts/lib/shell-lint.test.mjs and scripts/check-shfmt.test.mjs.
 - **`shell-lint-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the shell lint's own
   tests. Test location: scripts/lib/shell-lint.test.mjs.
 - **`wrapper-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the pinned HIPPO and RHINO
@@ -114,7 +116,7 @@ Surfaces: `pre-commit`, `commit-msg`, and `pre-push` run in the local hooks; `pu
 - **`script-coverage`** (pull-request, main; CI job documents; main job main-surface). Scope: every tracked production
   script under scripts/, at 99% of its lines, branches, and functions, a script no test loads included. It runs every
   script test except the Hex package regression and the Semgrep rule tests, which have their own gates. Test location:
-  scripts/lib/script-coverage.test.mjs.
+  scripts/lib/script-coverage.test.mjs and scripts/check-script-coverage.test.mjs.
 - **`semgrep`** (pull-request, main; CI job documents; main job main-surface). Scope: the whole tree, against the local
   Semgrep rules. Test location: scripts/semgrep/rules.test.mjs runs the rules against their fixtures.
 - **`semgrep-tests`** (pull-request, main; CI job documents; main job main-surface). Scope: the local Semgrep rules,
@@ -138,9 +140,9 @@ Each command runs from the repository root. The `./rhino` entries call the pinne
 format-staged: node scripts/format-staged.mjs <staged paths>
 tracked-paths: node scripts/check-tracked-paths.mjs
 commit-message: bash scripts/check-commit-message.sh
-public-safety: bash scripts/public-safety/check.sh
-public-safety-message: bash scripts/public-safety/check.sh
-public-safety-range: bash scripts/public-safety/check.sh
+public-safety: node scripts/check-public-safety.mjs
+public-safety-message: node scripts/check-public-safety.mjs
+public-safety-range: node scripts/check-public-safety.mjs
 format-check: pnpm exec oxfmt --check .
 js-lint: pnpm exec oxlint -c .oxlintrc.json --deny-warnings --type-aware .
 js-typecheck: pnpm exec tsc -p tsconfig.json
@@ -168,7 +170,8 @@ mermaid: ./rhino md mermaid validate
 md-naming: ./rhino md naming validate
 directory-map: ./rhino governance directory-map validate
 hex-package: node scripts/check-package.mjs
-public-safety-tests: bash scripts/public-safety/tests/run.sh
+public-safety-tests: node --test scripts/lib/public-safety-*.test.mjs scripts/outbound-preflight.test.mjs \
+  scripts/check-public-safety.test.mjs
 tracked-paths-tests: node --test scripts/check-tracked-paths.test.mjs
 dialyzer: mix dialyzer
 hex-audit: mix hex.audit
